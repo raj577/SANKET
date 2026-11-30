@@ -22,8 +22,15 @@ __pycache__/
 *.db
 *.db-wal
 *.db-shm
+*.db.bak*
 *.sqlite
 *.sqlite3
+
+# Database dumps contain real user data
+*.dump
+
+# Stray scan exports (real market data lives in storage/, which is ignored)
+sensibull_oi_scan_*.csv
 
 # Persistent scan archives and tokens
 storage/
@@ -34,6 +41,7 @@ backend/storage/
 
 # Logs
 *.log
+backend/logs/
 
 # Node / frontend (added in later phases)
 node_modules/
