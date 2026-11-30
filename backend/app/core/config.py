@@ -27,6 +27,10 @@ class Settings(BaseSettings):
         "postgresql+psycopg://sensibull:sensibull@localhost:5432/sensibull"
     )
     database_echo: bool = False
+    # Development only: if the database is unreachable at startup, keep the app
+    # running and retry the startup work (schema/defaults/bootstrap admin) at
+    # this interval instead of failing to boot. Production always fails fast.
+    startup_db_retry_seconds: int = 30
 
     # --- Auth -------------------------------------------------------------
     jwt_secret: str = Field(

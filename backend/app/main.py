@@ -1,6 +1,7 @@
 """FastAPI application factory and lifespan wiring."""
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -38,17 +39,65 @@ def _startup_tasks() -> None:
         session.close()
 
 
+async def _retry_startup_tasks(delay: float, ready: asyncio.Event) -> None:
+    """Retry development startup work until the database is reachable."""
+    while True:
+        await asyncio.sleep(delay)
+        try:
+            await asyncio.to_thread(_startup_tasks)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - keep the server up
+            logger.warning("startup_db_retry_failed", extra={"error": str(exc)})
+            continue
+        logger.info("startup_db_recovered")
+        ready.set()
+        return
+
+
+async def _start_tracker_when_ready(ready: asyncio.Event, environment: str) -> None:
+    """Hold the price tracker until the database has been reached once."""
+    await ready.wait()
+    if environment.lower() == "test":
+        return
+    task = start_worker()
+    try:
+        await task
+    finally:
+        await stop_worker(task)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_logging()
-    _startup_tasks()
     settings = get_settings()
-    tracker_task = None
-    if settings.environment.lower() != "test":
-        tracker_task = start_worker()
+    db_ready = asyncio.Event()
+    retry_task: asyncio.Task | None = None
+    try:
+        _startup_tasks()
+        db_ready.set()
+    except Exception as exc:  # noqa: BLE001 - production must still fail fast
+        if settings.is_production:
+            raise
+        logger.warning(
+            "startup_db_unavailable",
+            extra={
+                "error": str(exc),
+                "retry_seconds": settings.startup_db_retry_seconds,
+            },
+        )
+        retry_task = asyncio.create_task(
+            _retry_startup_tasks(settings.startup_db_retry_seconds, db_ready),
+            name="startup-db-retry",
+        )
+    tracker_task = asyncio.create_task(
+        _start_tracker_when_ready(db_ready, settings.environment),
+        name="price-tracker-supervisor",
+    )
     try:
         yield
     finally:
+        await stop_worker(retry_task)
         await stop_worker(tracker_task)
         dispose_engine()
 
