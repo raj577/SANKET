@@ -38,6 +38,10 @@ DEFAULT_SETTINGS: dict[str, dict] = {
         "persist_interval_seconds": 60,
         "stale_after_seconds": 300,
     },
+    "performance": {
+        # Shows or hides the CSV export control on the admin Performance tab.
+        "export_enabled": True,
+    },
 }
 
 

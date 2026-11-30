@@ -30,7 +30,8 @@ import type {
   PerformanceHighLow,
   PerformanceOffset,
   PerformanceReport,
-  PerformanceSymbol
+  PerformanceSymbol,
+  SettingsMap
 } from "@/lib/types";
 
 const FORWARD_CHOICES = [3, 5, 10];
@@ -77,6 +78,81 @@ function coverageTone(coverage: PerformanceCoverage) {
 
 function offsetLabel(index: number): string {
   return `D+${index + 1}`;
+}
+
+function csvCell(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  const cell = String(value);
+  return /[",\r\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
+}
+
+function signalFitDay(summary: PerformanceHighLow | null | undefined): string {
+  if (!summary || summary.favourable === null || summary.favourable === undefined) return "";
+  const extreme = summary.favourable_role === "long" ? summary.highest : summary.lowest;
+  return extreme.offset === null ? "" : `D+${extreme.offset}`;
+}
+
+function buildPerformanceCsv(report: PerformanceReport): string {
+  const forward = report.forward_days;
+  const header: string[] = [
+    "scan_date",
+    "symbol",
+    "scanned_at",
+    "direction",
+    "grade",
+    "score",
+    "scan_ltp"
+  ];
+  for (let index = 0; index < forward; index += 1) {
+    header.push(`D+${index + 1}_date`, `D+${index + 1}_close`, `D+${index + 1}_return_pct`);
+  }
+  header.push(
+    "high_long_date",
+    "high_long_price",
+    "high_long_return_pct",
+    "low_short_date",
+    "low_short_price",
+    "low_short_return_pct",
+    "signal_fit",
+    "signal_fit_day",
+    "coverage"
+  );
+
+  const lines: (string | number | null | undefined)[][] = [header];
+  for (const day of report.days) {
+    for (const row of day.symbols) {
+      const line: (string | number | null | undefined)[] = [
+        day.day,
+        row.symbol,
+        row.scanned_at,
+        row.direction,
+        row.grade,
+        row.score,
+        row.scan_ltp
+      ];
+      for (let index = 0; index < forward; index += 1) {
+        line.push(
+          day.offsets[index]?.trade_date ?? "",
+          row.closes[index] ?? "",
+          row.returns_pct[index] ?? ""
+        );
+      }
+      const highLow = row.high_low;
+      line.push(
+        highLow?.highest.trade_date ?? "",
+        highLow?.highest.price ?? "",
+        highLow?.best_long_return_pct ?? "",
+        highLow?.lowest.trade_date ?? "",
+        highLow?.lowest.price ?? "",
+        highLow?.best_short_return_pct ?? "",
+        highLow?.favourable === true ? "YES" : highLow?.favourable === false ? "NO" : "",
+        signalFitDay(highLow),
+        row.coverage
+      );
+      lines.push(line);
+    }
+  }
+  return lines.map((line) => line.map(csvCell).join(",")).join("\r\n");
 }
 
 function winRateText(offset: PerformanceOffset | undefined): string {
@@ -173,6 +249,11 @@ export default function PerformancePage() {
       : null;
   const { data, loading, error, reload } = useApiData<PerformanceReport>(path);
   const latest = useApiData<CandleBackfill | null>("/admin/performance/backfill/latest");
+  const settingsData = useApiData<{ settings: SettingsMap }>("/admin/settings");
+  // Wait for the flag before rendering the control, so a disabled button never flashes in.
+  const exportEnabled = settingsData.data
+    ? settingsData.data.settings.performance?.export_enabled !== false
+    : false;
 
   useEffect(() => {
     if (latest.data) setRefreshJob(latest.data);
@@ -209,6 +290,21 @@ export default function PerformancePage() {
   }, [refreshJob, reload, latest.reload]);
 
   const refreshing = refreshJob !== null && refreshJob.state !== "finished";
+
+  function downloadCsv() {
+    if (!data || data.days.length === 0) return;
+    const blob = new Blob(["\ufeff", buildPerformanceCsv(data)], {
+      type: "text/csv;charset=utf-8"
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `performance_${data.date_from}_${data.date_to}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
 
   async function startRefresh() {
     setStarting(true);
@@ -254,6 +350,16 @@ export default function PerformancePage() {
         title="Day-wise performance"
         actions={
           <>
+            {exportEnabled ? (
+              <button
+                className="btn small ghost"
+                onClick={downloadCsv}
+                disabled={!data || data.days.length === 0}
+                title="Export the per-symbol rows of this report as CSV"
+              >
+                Download CSV
+              </button>
+            ) : null}
             <button className="btn small ghost" onClick={reload} disabled={!path}>
               Reload report
             </button>

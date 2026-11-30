@@ -80,6 +80,9 @@ export default function SettingsPage() {
         tracking_enabled: bool(section("market_data").tracking_enabled),
         persist_interval_seconds: Math.max(10, Math.round(numberValue(section("market_data").persist_interval_seconds, 60))),
         stale_after_seconds: Math.max(30, Math.round(numberValue(section("market_data").stale_after_seconds, 300)))
+      },
+      performance: {
+        export_enabled: bool(section("performance").export_enabled, true)
       }
     };
 
@@ -427,6 +430,21 @@ export default function SettingsPage() {
           </div>
           <div className="muted small" style={{ marginTop: 8 }}>
             FYERS credentials and the access token are configured through backend environment variables / the admin API, never in this page.
+          </div>
+        </div>
+
+        <div className="settings-block">
+          <h3>Performance report</h3>
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={bool(section("performance").export_enabled, true)}
+              onChange={(event) => update("performance", "export_enabled", event.target.checked)}
+            />
+            Show the CSV download button on the Performance tab
+          </label>
+          <div className="muted small" style={{ marginTop: 8 }}>
+            Turn this off to hide the export control from the Performance tab. The report itself is unchanged.
           </div>
         </div>
 
