@@ -31,16 +31,14 @@ export function Card({
 export function StatCard({
   label,
   value,
-  hint,
-  tone = "gray"
+  hint
 }: {
   label: string;
   value: string | number;
   hint?: string;
-  tone?: Tone;
 }) {
   return (
-    <div className={`stat stat-${tone}`}>
+    <div className="stat">
       <span className="stat-label">{label}</span>
       <strong className="stat-value">{value}</strong>
       {hint ? <span className="stat-hint">{hint}</span> : null}

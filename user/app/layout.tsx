@@ -5,8 +5,8 @@ import { AuthProvider } from "@/components/auth-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "OI Signals",
-  description: "Track published OI signals and live prices"
+  title: "Market Picks",
+  description: "Track published picks and observed prices"
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

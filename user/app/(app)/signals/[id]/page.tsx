@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect } from "react";
 
 import { PriceChart } from "@/components/price-chart";
+import { MarketReference } from "@/components/market-reference";
 import { Badge, Card, ErrorText, Spinner } from "@/components/ui";
 import { useApiData } from "@/lib/use-api-data";
 import {
@@ -35,7 +36,7 @@ export default function SignalDetailPage() {
     return () => window.clearInterval(timer);
   }, [data, reload]);
 
-  if (loading && !data) return <Spinner label="Loading signal" />;
+  if (loading && !data) return <div role="status"><Spinner label="Loading pick" /></div>;
   if (error) return <ErrorText error={error} />;
   if (!data) return null;
 
@@ -45,7 +46,7 @@ export default function SignalDetailPage() {
   return (
     <>
       <div className="flex" style={{ justifyContent: "space-between" }}>
-        <Link className="btn ghost small" href="/active">← Active signals</Link>
+        <Link className="btn ghost small" href="/active">← Active picks</Link>
         <button className="btn ghost small" onClick={reload}>Refresh</button>
       </div>
 
@@ -61,8 +62,7 @@ export default function SignalDetailPage() {
               {clickable ? <span className="pulse" title="Price updates while active" /> : null}
             </div>
             <div className="muted small" style={{ marginTop: 6 }}>
-              Published {formatDateTime(data.published_at)} · {data.grade || "—"} grade
-              {data.score ? ` · score ${num(data.score, 0)}` : ""}
+              Published {formatDateTime(data.published_at)}
             </div>
           </div>
           <div className="detail-pnl">
@@ -92,12 +92,12 @@ export default function SignalDetailPage() {
             <strong>{data.stop_loss ? num(data.stop_loss) : "—"}</strong>
           </div>
           <div className="metric">
-            <span className="stat-label">Scan LTP</span>
+            <span className="stat-label">Reference price</span>
             <strong>{num(data.scan_ltp)}</strong>
             <span className="muted small">{formatDateTime(data.scan_timestamp)}</span>
           </div>
           <div className="metric">
-            <span className="stat-label">Move (scan → latest)</span>
+            <span className="stat-label">Move since reference</span>
             <strong className={data.signal_move_percent === null ? "" : data.signal_move_percent >= 0 ? "pnl-pos" : "pnl-neg"}>
               {signedPercent(data.signal_move_percent)}
             </strong>
@@ -164,15 +164,8 @@ export default function SignalDetailPage() {
         ) : null}
       </Card>
 
-      <Card title="Why this signal">
-        <div style={{ display: "grid", gap: 8 }}>
-          <div className="muted small">
-            Scanner reason: <span style={{ color: "var(--text)" }}>{data.reason || "—"}</span>
-          </div>
-          <div className="muted small">
-            Entry, target and stop-loss are administrator decisions. The current LTP is the last observation actually returned by FYERS; it is never simulated.
-          </div>
-        </div>
+      <Card>
+        <MarketReference reference={data.market_reference} />
       </Card>
     </>
   );

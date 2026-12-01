@@ -39,7 +39,7 @@ export default function ActiveSignalsPage() {
 
   return (
     <Card
-      title="Active signals"
+      title="Active picks"
       actions={<button className="btn ghost small" onClick={reload}>Refresh</button>}
     >
       <div className="filters" style={{ marginBottom: 14 }}>
@@ -63,10 +63,10 @@ export default function ActiveSignalsPage() {
 
       <ErrorText error={error} />
       {loading && !data ? (
-        <Spinner label="Loading active signals" />
+        <Spinner label="Loading active picks" />
       ) : data && data.items.length > 0 ? (
         <>
-          <div className="signal-grid">
+          <div className="signal-grid picks-reveal">
             {data.items.map((signal) => (
               <Link key={signal.id} href={`/signals/${signal.id}`} className="signal-card">
                 <div className="flex" style={{ justifyContent: "space-between" }}>
@@ -79,7 +79,7 @@ export default function ActiveSignalsPage() {
                 </div>
                 <div className="signal-prices">
                   <div>
-                    <span className="stat-label">Scan LTP</span>
+                    <span className="stat-label">Reference price</span>
                     <strong>{num(signal.scan_ltp)}</strong>
                   </div>
                   <div>
@@ -122,7 +122,7 @@ export default function ActiveSignalsPage() {
           <Pagination page={page} pageSize={PAGE_SIZE} total={data.total} onChange={setPage} />
         </>
       ) : (
-        <Empty message="No active signals match these filters." />
+        <Empty message="No active picks match these filters." />
       )}
     </Card>
   );

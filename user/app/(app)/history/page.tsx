@@ -57,14 +57,14 @@ export default function HistoryPage() {
         <Spinner label="Loading history" />
       ) : data && data.items.length > 0 ? (
         <>
-          <div className="table-wrap">
+          <div className="table-wrap picks-reveal">
             <table>
               <thead>
                 <tr>
                   <th>Symbol</th>
                   <th>Direction</th>
                   <th>Status</th>
-                  <th className="right">Scan LTP</th>
+                  <th className="right">Reference price</th>
                   <th className="right">Latest LTP</th>
                   <th className="right">Move</th>
                   <th className="right">Entry</th>

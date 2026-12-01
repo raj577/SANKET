@@ -43,7 +43,7 @@ export function PriceChart({
   const x = (index: number) => padX + (index / (data.length - 1)) * (width - padX * 2);
   const y = (value: number) => height - padY - ((value - min) / (max - min)) * (height - padY * 2);
   const line = data.map((point, index) => `${x(index).toFixed(2)},${y(point.value).toFixed(2)}`).join(" ");
-  const color = direction === "LONG" ? "#3ddc97" : "#ff6b6b";
+  const color = direction === "LONG" ? "var(--green)" : "var(--red)";
 
   return (
     <div>

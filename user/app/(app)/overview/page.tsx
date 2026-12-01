@@ -3,9 +3,21 @@
 import Link from "next/link";
 
 import { Badge, Card, Empty, ErrorText, Spinner, StatCard } from "@/components/ui";
-import { formatDateTime, istDateString, num, relativeTime, signedPercent, toneForFreshness, toneForStatus } from "@/lib/format";
+import { formatDate, formatDateTime, istDateString, num, relativeTime, signedPercent, toneForFreshness, toneForStatus } from "@/lib/format";
 import { useApiData } from "@/lib/use-api-data";
 import type { Page, Signal, SignalSummary } from "@/lib/types";
+
+const OUTCOMES = [
+  { key: "target_hit", label: "Target hit", tone: "green" },
+  { key: "stoploss_hit", label: "Stop-loss hit", tone: "red" },
+  { key: "expired", label: "Expired", tone: "amber" },
+  { key: "cancelled", label: "Cancelled", tone: "gray" }
+] as const;
+
+function percentTone(value: number | null) {
+  if (value === null || value === 0) return "";
+  return value > 0 ? "pnl-pos" : "pnl-neg";
+}
 
 export default function OverviewPage() {
   const today = istDateString();
@@ -19,139 +31,180 @@ export default function OverviewPage() {
     `/signals?page=1&page_size=10&date_from=${yesterday}&date_to=${yesterday}`
   );
 
-  if (summary.loading && !summary.data) return <Spinner label="Loading dashboard" />;
+  const lastQuote = summary.data?.last_price_update;
 
   return (
     <>
-      <ErrorText
-        error={summary.error || active.error || todaysSignals.error || yesterdaysSignals.error}
-      />
+      <ErrorText error={summary.error || active.error || todaysSignals.error || yesterdaysSignals.error} />
 
-      <div className="stat-grid">
-        <StatCard label="Active signals" value={summary.data?.active ?? "—"} hint="Currently tracked" tone="green" />
-        <StatCard label="Signals today" value={summary.data?.today_published ?? "—"} hint={`${summary.data?.target_hits_today ?? 0} reached target`} tone="blue" />
-        <StatCard label="Signals yesterday" value={summary.data?.yesterday_published ?? "—"} hint={`${summary.data?.target_hits_yesterday ?? 0} reached target`} tone="blue" />
-        <StatCard label="Target hits" value={summary.data?.target_hit ?? "—"} hint="Closed at target" tone="green" />
-        <StatCard label="Stop-loss hits" value={summary.data?.stoploss_hit ?? "—"} hint="Closed at stop" tone="red" />
-        <StatCard label="Published total" value={summary.data?.total ?? "—"} hint={`${summary.data?.expired ?? 0} expired · ${summary.data?.cancelled ?? 0} cancelled`} tone="blue" />
-      </div>
+      <section className="overview-summary" aria-label="Signal summary" aria-busy={summary.loading}>
+        <StatCard label="Active picks" value={summary.data?.active ?? "—"} hint="Currently tracked" />
+        <StatCard
+          label="Published today"
+          value={summary.data?.today_published ?? "—"}
+          hint={summary.data ? `Target hits today · ${summary.data.target_hits_today}` : undefined}
+        />
+        <StatCard
+          label="Published yesterday"
+          value={summary.data?.yesterday_published ?? "—"}
+          hint={summary.data ? `Target hits yesterday · ${summary.data.target_hits_yesterday}` : undefined}
+        />
+        <StatCard label="Total published" value={summary.data?.total ?? "—"} hint="All time" />
+      </section>
 
-      <Card
-        title="Latest active signals"
-        actions={
-          <Link className="btn ghost small" href="/active">
-            View all
-          </Link>
-        }
-      >
-        {active.loading && !active.data ? (
-          <Spinner label="Loading signals" />
-        ) : active.data && active.data.items.length > 0 ? (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Symbol</th>
-                  <th>Direction</th>
-                  <th className="right">Scan LTP</th>
-                  <th className="right">Current</th>
-                  <th>Freshness</th>
-                  <th className="right">Move</th>
-                  <th className="right">P&amp;L</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {active.data.items.map((signal) => (
-                  <tr key={signal.id}>
-                    <td className="strong">{signal.symbol}</td>
-                    <td><Badge tone={signal.direction === "LONG" ? "green" : "red"}>{signal.direction}</Badge></td>
-                    <td className="right">{num(signal.scan_ltp)}</td>
-                    <td className="right">{num(signal.current_ltp)}</td>
-                    <td>
-                      <Badge tone={toneForFreshness(signal.price_freshness)}>{signal.price_freshness}</Badge>
-                      <div className="muted small">{relativeTime(signal.price_updated_at)}</div>
-                    </td>
-                    <td className={`right ${signal.signal_move_percent === null ? "" : signal.signal_move_percent >= 0 ? "pnl-pos" : "pnl-neg"}`}>
-                      {signedPercent(signal.signal_move_percent)}
-                    </td>
-                    <td className={`right ${signal.pnl_percent === null ? "" : signal.pnl_percent >= 0 ? "pnl-pos" : "pnl-neg"}`}>
-                      {signedPercent(signal.pnl_percent)}
-                    </td>
-                    <td>
-                      <Link className="btn ghost small" href={`/signals/${signal.id}`}>
-                        Open
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <div className="overview-grid">
+        <Card
+          className="active-overview"
+          title="Latest active picks"
+          actions={<Link className="btn ghost small" href="/active">View all <span aria-hidden="true">↗</span></Link>}
+        >
+          {active.loading && !active.data ? (
+            <Spinner label="Loading signals" />
+          ) : active.data?.items.length ? (
+            <ActiveSignalTable signals={active.data.items} />
+          ) : (
+            <Empty message={active.error ? "Active picks are unavailable." : "No active picks right now."} />
+          )}
+        </Card>
+
+        <Card title="Signal outcomes" className="outcome-card">
+          {summary.loading && !summary.data ? (
+            <Spinner label="Loading outcomes" />
+          ) : summary.data ? (
+            <SignalOutcomes summary={summary.data} />
+          ) : (
+            <Empty message="Signal outcomes are unavailable." />
+          )}
+          <div className="quote-status">
+            <span>Latest active-pick quote</span>
+            {lastQuote ? (
+              <time dateTime={lastQuote} title={relativeTime(lastQuote)}>{formatDateTime(lastQuote)} IST</time>
+            ) : (
+              <strong>{summary.loading ? "Loading…" : summary.data ? "No quote observed" : "Unavailable"}</strong>
+            )}
           </div>
-        ) : (
-          <Empty message="No active signals right now." />
-        )}
-      </Card>
-
-      <div className="split">
-        <SignalDayCard title="Today's signals" signals={todaysSignals} loading={todaysSignals.loading} />
-        <SignalDayCard title="Yesterday's signals" signals={yesterdaysSignals} loading={yesterdaysSignals.loading} />
+        </Card>
       </div>
 
-      <Card title="Last live quote">
-        <div className="stat-value" style={{ fontSize: 20 }}>
-          {summary.data?.last_price_update ? relativeTime(summary.data.last_price_update) : "No live quote yet"}
+      <div className="activity-section">
+        <header className="activity-header">
+          <h2>Recent publications</h2>
+          <Link className="btn ghost small" href="/history">View history <span aria-hidden="true">↗</span></Link>
+        </header>
+        <div className="split">
+          <SignalDayCard title="Today" date={today} signals={todaysSignals} />
+          <SignalDayCard title="Yesterday" date={yesterday} signals={yesterdaysSignals} />
         </div>
-        <div className="muted small" style={{ marginTop: 6 }}>
-          {summary.data?.last_price_update
-            ? formatDateTime(summary.data.last_price_update)
-            : "A price is only shown after FYERS returns an observation."}
-        </div>
-      </Card>
+      </div>
     </>
+  );
+}
+
+function ActiveSignalTable({ signals }: { signals: Signal[] }) {
+  return (
+    <div className="table-wrap overview-table-wrap picks-reveal">
+      <table role="table" aria-label="Latest active picks" className="overview-table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Symbol</th>
+            <th role="columnheader" scope="col">Side</th>
+            <th role="columnheader" scope="col" className="right">Reference price</th>
+            <th role="columnheader" scope="col" className="right">Latest LTP</th>
+            <th role="columnheader" scope="col" className="right">Move</th>
+            <th role="columnheader" scope="col" className="right">P&amp;L</th>
+            <th role="columnheader" scope="col">Quote</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {signals.map((signal) => (
+            <tr role="row" key={signal.id}>
+              <th role="rowheader" scope="row">
+                <Link href={`/signals/${signal.id}`} className="symbol-link">{signal.symbol} <span aria-hidden="true">↗</span></Link>
+              </th>
+              <td role="cell" className="overview-side">
+                <Badge tone={signal.direction === "LONG" ? "green" : "red"}>{signal.direction}</Badge>
+              </td>
+              <td role="cell" className="right">
+                <span className="mobile-cell-label" aria-hidden="true">Reference price</span>{num(signal.scan_ltp)}
+              </td>
+              <td role="cell" className="right">
+                <span className="mobile-cell-label" aria-hidden="true">Latest LTP</span>{num(signal.current_ltp)}
+              </td>
+              <td role="cell" className={`right ${percentTone(signal.signal_move_percent)}`}>
+                <span className="mobile-cell-label" aria-hidden="true">Move</span>{signedPercent(signal.signal_move_percent)}
+              </td>
+              <td role="cell" className={`right ${percentTone(signal.pnl_percent)}`}>
+                <span className="mobile-cell-label" aria-hidden="true">P&amp;L</span>{signedPercent(signal.pnl_percent)}
+              </td>
+              <td role="cell" className="overview-quote">
+                <Badge tone={toneForFreshness(signal.price_freshness)}>{signal.price_freshness}</Badge>
+                <span className="muted small">{signal.price_updated_at ? relativeTime(signal.price_updated_at) : "No quote"}</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function SignalOutcomes({ summary }: { summary: SignalSummary }) {
+  return (
+    <div className="outcome-body">
+      <div className="outcome-track" aria-hidden="true">
+        {OUTCOMES.filter(({ key }) => summary[key] > 0).map(({ key, tone }) => (
+          <span key={key} className={`outcome-${tone}`} style={{ flexGrow: summary[key] }} />
+        ))}
+      </div>
+      <dl className="outcome-list">
+        {OUTCOMES.map(({ key, label, tone }) => (
+          <div key={key}>
+            <dt><span className={`outcome-${tone}`} aria-hidden="true" />{label}</dt>
+            <dd>{num(summary[key], 0)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 
 function SignalDayCard({
   title,
-  signals,
-  loading
+  date,
+  signals
 }: {
   title: string;
+  date: string;
   signals: ReturnType<typeof useApiData<Page<Signal>>>;
-  loading: boolean;
 }) {
   return (
-    <Card
-      title={title}
-      actions={
-        <Link className="btn ghost small" href={`/history`}>
-          History
-        </Link>
-      }
-    >
-      {loading && !signals.data ? (
-        <Spinner label={`Loading ${title.toLowerCase()}`} />
-      ) : signals.data && signals.data.items.length > 0 ? (
-        <div style={{ display: "grid", gap: 10 }}>
+    <Card title={title} className="publication-card" actions={<time dateTime={date} className="muted small">{formatDate(date)}</time>}>
+      {signals.loading && !signals.data ? (
+        <Spinner label={`Loading ${title.toLowerCase()}'s signals`} />
+      ) : signals.data?.items.length ? (
+        <ul className="publication-list">
           {signals.data.items.map((signal) => (
-            <Link key={signal.id} href={`/signals/${signal.id}`} className="history-item" style={{ display: "block" }}>
-              <div className="flex" style={{ justifyContent: "space-between" }}>
-                <span>
-                  <strong>{signal.symbol}</strong>{" "}
-                  <Badge tone={signal.direction === "LONG" ? "green" : "red"}>{signal.direction}</Badge>{" "}
-                  {signal.target_reached ? <Badge tone="green">TARGET</Badge> : null}
-                </span>
-                <Badge tone={toneForStatus(signal.status)}>{signal.status}</Badge>
-              </div>
-              <div className="muted small" style={{ marginTop: 4 }}>
-                Scan {num(signal.scan_ltp)} → {num(signal.current_ltp)} · Move {signedPercent(signal.signal_move_percent)} · {formatDateTime(signal.published_at)}
-              </div>
-            </Link>
+            <li key={signal.id}>
+              <Link href={`/signals/${signal.id}`} className="publication-item">
+                <div className="publication-item-head">
+                  <div className="flex wrap">
+                    <strong>{signal.symbol}</strong>
+                    <Badge tone={signal.direction === "LONG" ? "green" : "red"}>{signal.direction}</Badge>
+                    {signal.target_reached && signal.status !== "TARGET_HIT" ? <Badge tone="green">Target reached</Badge> : null}
+                  </div>
+                  <Badge tone={toneForStatus(signal.status)}>{signal.status.replaceAll("_", " ")}</Badge>
+                </div>
+                <div className="publication-item-meta muted small">
+                  <span>Reference {num(signal.scan_ltp)} → {num(signal.current_ltp)}</span>
+                  <span className={percentTone(signal.signal_move_percent)}>Move {signedPercent(signal.signal_move_percent)}</span>
+                  <time dateTime={signal.published_at}>{formatDateTime(signal.published_at)}</time>
+                </div>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
-        <Empty message={`No signals published ${title === "Today's signals" ? "today" : "yesterday"}.`} />
+        <Empty message={signals.error ? "Published picks are unavailable." : `No picks published ${title.toLowerCase()}.`} />
       )}
     </Card>
   );

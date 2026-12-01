@@ -47,11 +47,16 @@ export interface PricePoint {
 }
 
 export interface SignalDetail extends Signal {
-  reason: string | null;
-  grade: string | null;
-  score: string | null;
+  market_reference: PickMarketReference;
   scan_timestamp: string | null;
   price_history: PricePoint[];
+}
+
+export interface PickMarketReference {
+  futures_session: string | null;
+  futures_open_interest: number | null;
+  delivery_session: string | null;
+  delivery_percent: number | null;
 }
 
 export interface SignalSummary {
