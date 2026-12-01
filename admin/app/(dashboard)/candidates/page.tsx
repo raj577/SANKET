@@ -2,13 +2,28 @@
 
 import { useState } from "react";
 
+import { MarketReference } from "@/components/market-reference";
 import { Badge, Card, Empty, ErrorText, Field, Modal, Pagination, Spinner } from "@/components/ui";
 import { api, buildQuery } from "@/lib/api";
 import { formatDateTime, num, toneForStatus } from "@/lib/format";
 import { useApiData } from "@/lib/use-api-data";
-import type { Candidate, CandidateHistory, Page, Scan, Signal } from "@/lib/types";
+import type { Candidate, CandidateHistory, CandidateStockContext, Page, Scan, Signal } from "@/lib/types";
 
 const PAGE_SIZE = 25;
+
+type StockContextRequest = {
+  candidate: Candidate;
+  request: Promise<CandidateStockContext>;
+  data?: CandidateStockContext;
+  error?: string;
+};
+
+const SECTOR_STATUS = {
+  classified: "Unavailable",
+  unlisted: "No classification in the available reference data",
+  unavailable: "Classification feed unavailable",
+  index: "Index without a company sector"
+};
 
 const REPEAT_CHOICES: { value: string; label: string; title: string; note: string }[] = [
   { value: "", label: "Any history", title: "No repeat filter", note: "" },
@@ -22,7 +37,7 @@ const REPEAT_CHOICES: { value: string; label: string; title: string; note: strin
     value: "last_2_days",
     label: "In last 2 scan days",
     title: "The stock also passed a scan on either of the two previous scan days",
-    note: "Showing stocks that also passed a scan on either of the two previous scan days (the two most recent earlier dates that had an OI scan)."
+    note: "Showing symbols that also appeared on either of the two previous strategy dates."
   },
   {
     value: "short_to_long",
@@ -59,7 +74,6 @@ export default function CandidatesPage() {
   const [scanId, setScanId] = useState("");
   const [direction, setDirection] = useState("");
   const [status, setStatus] = useState("PENDING");
-  const [grade, setGrade] = useState("");
   const [symbol, setSymbol] = useState("");
   const [repeat, setRepeat] = useState("");
   const [page, setPage] = useState(1);
@@ -67,6 +81,7 @@ export default function CandidatesPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [stockContext, setStockContext] = useState<StockContextRequest | null>(null);
 
   const [publishCandidate, setPublishCandidate] = useState<Candidate | null>(null);
   const [entry, setEntry] = useState("");
@@ -86,7 +101,6 @@ export default function CandidatesPage() {
     scan_id: scanId,
     direction,
     status,
-    grade,
     symbol,
     repeat
   })}`;
@@ -94,6 +108,17 @@ export default function CandidatesPage() {
 
   function resetPage() {
     setPage(1);
+  }
+
+  function openStockContext(candidate: Candidate) {
+    const request = api.post<CandidateStockContext>(`/admin/candidates/${candidate.id}/context`);
+    setStockContext({ candidate, request });
+    void request.then(
+      (data) => setStockContext((current) => current?.request === request ? { ...current, data } : current),
+      (error: unknown) => setStockContext((current) => current?.request === request
+        ? { ...current, error: error instanceof Error && error.message ? error.message : "Could not load stock context." }
+        : current)
+    );
   }
 
   async function approve(candidate: Candidate) {
@@ -200,14 +225,6 @@ export default function CandidatesPage() {
               ))}
             </select>
           </Field>
-          <Field label="Grade">
-            <select value={grade} onChange={(event) => { setGrade(event.target.value); resetPage(); }}>
-              <option value="">All</option>
-              {["A+", "A", "B+", "B", "C"].map((option) => (
-                <option key={option} value={option}>{option}</option>
-              ))}
-            </select>
-          </Field>
           <Field label="Symbol" hint="Contains">
             <input value={symbol} onChange={(event) => { setSymbol(event.target.value.toUpperCase()); resetPage(); }} placeholder="WIPRO" />
           </Field>
@@ -241,11 +258,7 @@ export default function CandidatesPage() {
                     <th>Symbol</th>
                     <th>Direction</th>
                     <th>History</th>
-                    <th>Grade</th>
-                    <th className="right">Score</th>
-                    <th className="right">Scan LTP</th>
-                    <th className="right">Confirmations</th>
-                    <th>Reason</th>
+                    <th className="right">Reference price</th>
                     <th>Status</th>
                     <th />
                   </tr>
@@ -253,18 +266,24 @@ export default function CandidatesPage() {
                 <tbody>
                   {data.items.map((candidate) => (
                     <tr key={candidate.id}>
-                      <td className="nowrap strong">{candidate.symbol}</td>
+                      <td className="nowrap">
+                        <strong>{candidate.symbol}</strong>
+                        <button
+                          type="button"
+                          className="stock-context-trigger"
+                          aria-label={`Stock context for ${candidate.symbol}`}
+                          onClick={() => openStockContext(candidate)}
+                        >
+                          Stock context
+                        </button>
+                      </td>
                       <td>
                         <Badge tone={candidate.direction === "LONG" ? "green" : "red"}>
                           {candidate.direction}
                         </Badge>
                       </td>
                       <td><HistoryCell history={candidate.history} /></td>
-                      <td><Badge tone={candidate.grade.startsWith("A") ? "green" : "blue"}>{candidate.grade}</Badge></td>
-                      <td className="right">{num(candidate.score, 0)}</td>
                       <td className="right">{num(candidate.scan_ltp)}</td>
-                      <td className="right">{candidate.confirmation_count}</td>
-                      <td className="small muted" style={{ maxWidth: 280 }}>{candidate.reason}</td>
                       <td><Badge tone={toneForStatus(candidate.status)}>{candidate.status}</Badge></td>
                       <td className="nowrap">
                         <div className="flex">
@@ -308,6 +327,25 @@ export default function CandidatesPage() {
       </Card>
 
       <Modal
+        open={Boolean(stockContext)}
+        title={stockContext ? `${stockContext.candidate.symbol} stock context` : "Stock context"}
+        onClose={() => setStockContext(null)}
+      >
+        {stockContext?.error ? (
+          <>
+            <ErrorText error={stockContext.error} />
+            <button type="button" className="btn ghost small stock-context-retry" onClick={() => openStockContext(stockContext.candidate)}>
+              Retry
+            </button>
+          </>
+        ) : stockContext?.data ? (
+          <StockContextDetails context={stockContext.data} />
+        ) : (
+          <div role="status"><Spinner label="Loading stock context" /></div>
+        )}
+      </Modal>
+
+      <Modal
         open={Boolean(publishCandidate)}
         title={publishCandidate ? `Publish ${publishCandidate.symbol} ${publishCandidate.direction}` : "Publish"}
         onClose={() => setPublishCandidate(null)}
@@ -315,7 +353,7 @@ export default function CandidatesPage() {
         {publishCandidate ? (
           <form onSubmit={submitPublish}>
             <div className="muted small" style={{ marginBottom: 12 }}>
-              Scan LTP {num(publishCandidate.scan_ltp)} · Grade {publishCandidate.grade} · Score {num(publishCandidate.score, 0)}
+              Reference price {num(publishCandidate.scan_ltp)}
             </div>
             <div className="form-grid">
               <Field label="Entry price">
@@ -367,5 +405,50 @@ export default function CandidatesPage() {
         ) : null}
       </Modal>
     </>
+  );
+}
+
+function StockContextDetails({ context }: { context: CandidateStockContext }) {
+  return (
+    <div className="stock-context-details">
+      <dl className="stock-context-sector">
+        {context.company_name ? (
+          <div>
+            <dt>Company</dt>
+            <dd>{context.company_name}</dd>
+          </div>
+        ) : null}
+        <div>
+          <dt>Sector</dt>
+          <dd>{context.sector ?? SECTOR_STATUS[context.sector_status]}</dd>
+          {context.sector ? (
+            <dd className="muted small">
+              {context.sector_source === "configured_csv" ? "Configured classification file" : (
+                <a href="https://www.niftyindices.com/indices/equity/broad-based-indices/nifty-total-market" target="_blank" rel="noreferrer">
+                  {context.sector_source === "nifty_snapshot" ? "Nifty Total Market snapshot" : "Nifty Indices classification"}
+                </a>
+              )}
+            </dd>
+          ) : null}
+        </div>
+      </dl>
+      <MarketReference reference={context.market_reference} />
+      <section aria-labelledby="stock-history-heading">
+        <h3 id="stock-history-heading">{context.ai_status === "ready" ? "Strategy history · Groq highlights" : "Strategy history"}</h3>
+        <ul>
+          {context.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}
+        </ul>
+        {context.previous_seen_at ? (
+          <p className="muted small">
+            Earlier appearance <time dateTime={context.previous_seen_at}>{formatDateTime(context.previous_seen_at)} IST</time>
+          </p>
+        ) : null}
+      </section>
+      {context.ai_status === "not_configured" ? (
+        <p className="muted small">Set GROQ_API_KEY on the backend to enable Groq highlights.</p>
+      ) : context.ai_status === "unavailable" ? (
+        <p className="muted small">Groq is temporarily unavailable. Showing recorded scan facts.</p>
+      ) : null}
+    </div>
   );
 }

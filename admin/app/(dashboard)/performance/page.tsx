@@ -99,8 +99,6 @@ function buildPerformanceCsv(report: PerformanceReport): string {
     "symbol",
     "scanned_at",
     "direction",
-    "grade",
-    "score",
     "scan_ltp"
   ];
   for (let index = 0; index < forward; index += 1) {
@@ -126,8 +124,6 @@ function buildPerformanceCsv(report: PerformanceReport): string {
         row.symbol,
         row.scanned_at,
         row.direction,
-        row.grade,
-        row.score,
         row.scan_ltp
       ];
       for (let index = 0; index < forward; index += 1) {
@@ -424,7 +420,7 @@ export default function PerformancePage() {
             ? "Showing only approved stocks: candidates marked APPROVED (accepted for publishing) or PUBLISHED (signal sent)."
             : statusFilter === "not_approved"
               ? "Showing only stocks that are not approved: candidates still PENDING review or REJECTED."
-              : "Showing every OI candidate: stocks that passed the scanner's filters, whatever their review status."}{" "}
+              : "Showing all strategy candidates, across review statuses."}{" "}
           A return is the direction-adjusted move from the scan spot to that session's
           close. Only completed sessions are used, so today's forming candle is never D+1.
         </p>
@@ -562,7 +558,7 @@ export default function PerformancePage() {
 
           <Card title="Scan days">
             {data.days.length === 0 ? (
-              <Empty message="No OI candidates were filtered in this window. Widen the dates or run an OI scan." />
+              <Empty message="No strategy candidates in this window. Widen the dates or run the strategy." />
             ) : (
               <div className="table-wrap">
                 <table>
@@ -673,9 +669,7 @@ function DayRow({
                   <tr>
                     <th>Symbol</th>
                     <th>Direction</th>
-                    <th>Grade</th>
-                    <th className="right">Score</th>
-                    <th className="right">Scan LTP</th>
+                    <th className="right">Reference price</th>
                     {Array.from({ length: forwardDays }).map((_unused, index) => (
                       <th key={index} className="right">
                         {offsetLabel(index)}
@@ -737,12 +731,6 @@ function SymbolRow({
       <td>
         <Badge tone={row.direction === "LONG" ? "green" : "red"}>{row.direction}</Badge>
       </td>
-      <td>
-        <Badge tone={row.grade === "A+" || row.grade === "A" ? "green" : "gray"}>
-          {row.grade}
-        </Badge>
-      </td>
-      <td className="right">{num(row.score, 1)}</td>
       <td className="right">{num(row.scan_ltp)}</td>
       {Array.from({ length: forwardDays }).map((_unused, index) => {
         const close = row.closes[index];

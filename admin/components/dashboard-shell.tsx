@@ -2,39 +2,46 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { useAuth } from "./auth-provider";
 import { Spinner } from "./ui";
 
 const NAV = [
-  { href: "/overview", label: "Overview", icon: "◈" },
-  { href: "/scans", label: "Scans", icon: "☰" },
-  { href: "/candidates", label: "Candidates", icon: "◎" },
-  { href: "/signals", label: "Signals", icon: "↗" },
-  { href: "/performance", label: "Performance", icon: "▲" },
-  { href: "/archives", label: "CSV Archives", icon: "▤" },
-  { href: "/users", label: "Users", icon: "◉" },
-  { href: "/settings", label: "Settings", icon: "⚙" },
-  { href: "/audit", label: "Audit Log", icon: "⌘" }
+  { label: "Operations", links: [
+    { href: "/overview", label: "Overview", icon: "◈" },
+    { href: "/scans", label: "Strategy runs", icon: "☰" },
+    { href: "/candidates", label: "Candidate review", icon: "◎" },
+    { href: "/signals", label: "Signals", icon: "↗" }
+  ] },
+  { label: "Reporting", links: [
+    { href: "/performance", label: "Performance", icon: "▲" },
+    { href: "/archives", label: "CSV archives", icon: "▤" }
+  ] },
+  { label: "Administration", links: [
+    { href: "/users", label: "Users", icon: "◉" },
+    { href: "/settings", label: "Settings", icon: "⚙" },
+    { href: "/audit", label: "Audit log", icon: "⌘" }
+  ] }
 ];
 
 const TITLES: Record<string, string> = {
-  "/overview": "Overview",
-  "/scans": "Scan Runs",
-  "/candidates": "Candidate Review",
-  "/signals": "Published Signals",
-  "/performance": "Performance Analysis",
-  "/archives": "CSV Archives",
+  "/overview": "Operations overview",
+  "/scans": "Strategy runs",
+  "/candidates": "Candidate review",
+  "/signals": "Published picks",
+  "/performance": "Performance analysis",
+  "/archives": "CSV archives",
   "/users": "Users",
   "/settings": "Settings",
-  "/audit": "Audit Log"
+  "/audit": "Audit log"
 };
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
@@ -50,52 +57,70 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-mark">OI</span>
-          <div>
-            <strong>Sensibull OI</strong>
-            <span>Admin Console</span>
-          </div>
-        </div>
-        <nav>
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={pathname === item.href ? "nav-link active" : "nav-link"}
-            >
-              <span className="nav-icon">{item.icon}</span>
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="sidebar-foot">
-          <div className="user-chip">
-            <span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <aside className="sidebar" data-expanded={menuOpen}>
+        <div className="sidebar-header">
+          <Link href="/overview" className="brand" onClick={() => setMenuOpen(false)}>
+            <span className="brand-mark" aria-hidden="true">MP</span>
             <div>
-              <strong>{user.name}</strong>
-              <span>{user.email}</span>
+              <strong>Market Picks</strong>
+              <span>Admin console</span>
             </div>
-          </div>
+          </Link>
           <button
-            className="btn ghost full"
-            onClick={async () => {
-              await logout();
-              router.replace("/login");
-            }}
+            type="button"
+            className="btn ghost menu-toggle"
+            aria-expanded={menuOpen}
+            aria-controls="admin-sidebar-content"
+            onClick={() => setMenuOpen(!menuOpen)}
           >
-            Sign out
+            {menuOpen ? "Close menu" : "Menu"}
           </button>
         </div>
-      </aside>
-      <main className="main">
-        <header className="topbar">
-          <div>
-            <span className="eyebrow">Operations</span>
-            <h1>{TITLES[pathname] || "Admin"}</h1>
+        <div className="sidebar-content" id="admin-sidebar-content">
+          <nav aria-label="Admin navigation">
+            {NAV.map((group) => (
+              <div className="nav-group" key={group.label}>
+                <p>{group.label}</p>
+                {group.links.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="nav-link"
+                    aria-current={pathname === item.href ? "page" : undefined}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <div className="sidebar-foot">
+            <div className="user-chip">
+              <span className="avatar" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</span>
+              <div>
+                <strong>{user.name}</strong>
+                <span title={user.email}>{user.email}</span>
+              </div>
+            </div>
+            <button
+              className="btn ghost full"
+              onClick={async () => {
+                await logout();
+                router.replace("/login");
+              }}
+            >
+              Sign out
+            </button>
           </div>
-          <span className="topbar-note">All times shown in IST</span>
+        </div>
+      </aside>
+      <main className="main" id="main-content" tabIndex={-1}>
+        <header className="topbar">
+          <h1>{TITLES[pathname] || "Admin"}</h1>
+          <span className="topbar-note">India Standard Time</span>
         </header>
         <div className="content">{children}</div>
       </main>

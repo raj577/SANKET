@@ -89,7 +89,7 @@ export default function SettingsPage() {
     try {
       const response = await api.updateSettings(payload);
       setSettings(response.settings);
-      setMessage("Settings saved. Scanner changes apply to future scans.");
+      setMessage("Settings saved. Strategy changes apply to future runs.");
       reload();
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : "Save failed");
@@ -235,14 +235,14 @@ export default function SettingsPage() {
         {fyersData && fyersData.token_present && !fyersData.token_valid ? (
           <div className="warn-text" style={{ marginBottom: 12 }}>
             The stored FYERS token is no longer valid — it expired, or it cannot be decrypted with
-            the current encryption key. Reconnect to restore LTP tracking and OI scans.
+            the current encryption key. Reconnect to restore LTP tracking and strategy runs.
           </div>
         ) : null}
 
         {fyersData && fyersData.token_valid && fyersData.expires_soon ? (
           <div className="warn-text" style={{ marginBottom: 12 }}>
             The FYERS token expires {formatRemaining(fyersData.seconds_remaining)}. Reconnect to
-            avoid an interruption in LTP tracking and OI scans.
+            avoid an interruption in LTP tracking and strategy runs.
           </div>
         ) : null}
 
@@ -286,8 +286,8 @@ export default function SettingsPage() {
           <dt>Used for</dt>
           <dd>
             {isFyers
-              ? "Live LTP tracking and admin OI scans"
-              : `Admin OI scans (LTP tracking uses ${provider})`}
+              ? "Live LTP tracking and strategy runs"
+              : `Strategy runs (LTP tracking uses ${provider})`}
           </dd>
         </dl>
 

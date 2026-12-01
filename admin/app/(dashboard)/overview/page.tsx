@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 
-import { Badge, Card, ErrorText, Spinner, StatCard } from "@/components/ui";
-import { relativeTime, formatDateTime, istDateString, num, signedPercent, toneForStatus } from "@/lib/format";
+import { Badge, Card, Empty, ErrorText, Spinner, StatCard } from "@/components/ui";
+import { formatDate, formatDateTime, istDateString, num, relativeTime, signedPercent, toneForStatus } from "@/lib/format";
 import { useApiData } from "@/lib/use-api-data";
 import type { DashboardOverview, Page, Scan, Signal } from "@/lib/types";
 
@@ -12,143 +12,202 @@ export default function OverviewPage() {
   const yesterday = istDateString(1);
   const overview = useApiData<DashboardOverview>("/admin/overview");
   const scans = useApiData<Page<Scan>>("/admin/scans?page=1&page_size=6");
-  const todaysSignals = useApiData<Page<Signal>>(
+  const latestPublications = useApiData<Page<Signal>>(
     `/admin/signals?page=1&page_size=10&date_from=${today}&date_to=${today}`
   );
-  const yesterdaysSignals = useApiData<Page<Signal>>(
+  const previousPublications = useApiData<Page<Signal>>(
     `/admin/signals?page=1&page_size=10&date_from=${yesterday}&date_to=${yesterday}`
   );
 
-  if (overview.loading && !overview.data) return <Spinner label="Loading overview" />;
+  const metrics = overview.data;
+  const pending = metrics?.pending_approvals;
+  const transport = metrics?.stream_transport === "websocket"
+    ? "SFeed WebSocket"
+    : metrics?.stream_transport === "rest" ? "REST quotes" : null;
 
   return (
     <>
-      <ErrorText
-        error={overview.error || scans.error || todaysSignals.error || yesterdaysSignals.error}
-      />
+      <ErrorText error={overview.error || scans.error || latestPublications.error || previousPublications.error} />
 
-      <div className="stat-grid">
-        <StatCard label="Scans today" value={overview.data?.today_scans ?? "—"} hint={`${overview.data?.successful_scans ?? 0} completed · ${overview.data?.failed_scans ?? 0} failed`} tone="blue" />
-        <StatCard label="Stocks scanned" value={overview.data?.total_scanned_stocks ?? "—"} hint="Successful symbol reads today" />
-        <StatCard label="LONG candidates" value={overview.data?.long_candidates ?? "—"} hint="Filtered today" tone="green" />
-        <StatCard label="SHORT candidates" value={overview.data?.short_candidates ?? "—"} hint="Filtered today" tone="red" />
-        <StatCard label="Pending approvals" value={overview.data?.pending_approvals ?? "—"} hint="Candidates awaiting review" tone="amber" />
-        <StatCard label="Active signals" value={overview.data?.active_signals ?? "—"} hint={`${overview.data?.published_signals ?? 0} published overall`} tone="green" />
-        <StatCard label="Target hits" value={overview.data?.target_hits ?? "—"} hint="Tracked by FYERS" tone="green" />
-        <StatCard label="Stop-loss hits" value={overview.data?.stoploss_hits ?? "—"} hint="Tracked by FYERS" tone="red" />
-        <StatCard label="CSV archives" value={overview.data?.csv_archive_count ?? "—"} hint="Permanent originals" tone="blue" />
+      <section className="review-banner" aria-labelledby="review-heading" aria-busy={overview.loading}>
+        <div>
+          <h2 id="review-heading">Candidate review</h2>
+          <div className="review-count">
+            {pending === undefined ? (
+              <span>{overview.loading ? "Loading queue…" : "Queue status unavailable"}</span>
+            ) : (
+              <>
+                <strong>{num(pending, 0)}</strong>
+                <span>awaiting approval</span>
+              </>
+            )}
+          </div>
+        </div>
+        <Link className="btn review-action" href="/candidates">Review candidates <span aria-hidden="true">↗</span></Link>
+      </section>
+
+      <section className="overview-metrics" aria-label="Operations summary" aria-busy={overview.loading}>
+        <StatCard
+          label="Strategy runs today"
+          value={num(metrics?.today_scans, 0)}
+          hint={metrics ? `${num(metrics.successful_scans, 0)} completed · ${num(metrics.failed_scans, 0)} failed` : undefined}
+        />
+        <StatCard label="Successful symbol reads" value={num(metrics?.total_scanned_stocks, 0)} hint="Today’s strategy runs" />
+        <StatCard
+          label="Candidates today"
+          value={num(metrics ? metrics.long_candidates + metrics.short_candidates : null, 0)}
+          hint={metrics ? `${num(metrics.long_candidates, 0)} long · ${num(metrics.short_candidates, 0)} short` : undefined}
+        />
+        <StatCard
+          label="Active picks"
+          value={num(metrics?.active_signals, 0)}
+          hint={metrics ? `${num(metrics.published_signals, 0)} published overall` : undefined}
+        />
+      </section>
+
+      <div className="operations-grid">
+        <LatestScans scans={scans} />
+        <div className="operations-side">
+          <Card
+            title="System status"
+            actions={<Link className="btn ghost small" href="/settings">Settings <span aria-hidden="true">↗</span></Link>}
+          >
+            {overview.loading && !metrics ? (
+              <Spinner label="Loading system status" />
+            ) : metrics ? (
+              <dl className="system-status">
+                <div>
+                  <dt>Collector authentication</dt>
+                  <dd>
+                    <ConfigurationBadge status={metrics.collector_status} />
+                    <span>The extension uses a collector token.</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Market data</dt>
+                  <dd>
+                    <ConfigurationBadge status={metrics.market_data_status} />
+                    <span>{[metrics.market_data_provider, transport].filter(Boolean).join(" · ")}</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Quote freshness</dt>
+                  <dd>Measured against the configured polling windows after the first observed price.</dd>
+                </div>
+              </dl>
+            ) : (
+              <Empty message="System status is unavailable." />
+            )}
+          </Card>
+
+          <Card title="Picks and archives">
+            <dl className="overview-counts">
+              <div><dt>Target hits</dt><dd className="pnl-pos">{num(metrics?.target_hits, 0)}</dd></div>
+              <div><dt>Stop-loss hits</dt><dd className="pnl-neg">{num(metrics?.stoploss_hits, 0)}</dd></div>
+              <div><dt><Link href="/archives">CSV archives <span aria-hidden="true">↗</span></Link></dt><dd>{num(metrics?.csv_archive_count, 0)}</dd></div>
+            </dl>
+          </Card>
+        </div>
       </div>
 
-      <div className="split">
-        <AdminSignalDayCard title="Today's signals" signals={todaysSignals} />
-        <AdminSignalDayCard title="Yesterday's signals" signals={yesterdaysSignals} />
-      </div>
-
-      <div className="split">
-        <Card title="System status">
-          <dl className="kv">
-            <dt>Collector authentication</dt>
-            <dd>
-              <Badge tone={overview.data?.collector_status === "CONFIGURED" ? "green" : "amber"}>
-                {overview.data?.collector_status === "CONFIGURED" ? "Configured" : "Not configured"}
-              </Badge>
-              <span className="muted small"> The extension needs a collector token.</span>
-            </dd>
-            <dt>Market data</dt>
-            <dd>
-              <Badge tone={overview.data?.market_data_status === "CONFIGURED" ? "green" : "amber"}>
-                {overview.data?.market_data_status === "CONFIGURED" ? "Configured" : "Not configured"}
-              </Badge>
-              <span className="muted small">
-                {" "}
-                {overview.data?.market_data_provider ?? "FYERS"} ·{" "}
-                {overview.data?.stream_transport === "websocket" ? "SFeed websocket" : "REST quotes"}.
-                Prices appear only after a live quote is observed.
-              </span>
-            </dd>
-            <dt>Price freshness rule</dt>
-            <dd className="muted small">UNKNOWN until the provider returns an LTP; LIVE, DELAYED and STALE follow the configured poll windows.</dd>
-          </dl>
-        </Card>
-
-        <Card
-          title="Latest scans"
-          actions={
-            <Link className="btn ghost small" href="/scans">
-              View all
-            </Link>
-          }
-        >
-          {scans.loading && !scans.data ? (
-            <Spinner label="Loading scans" />
-          ) : scans.data && scans.data.items.length > 0 ? (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Started</th>
-                    <th>Status</th>
-                    <th className="right">LONG</th>
-                    <th className="right">SHORT</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {scans.data.items.map((scan) => (
-                    <tr key={scan.id}>
-                      <td>
-                        <div>{formatDateTime(scan.started_at)}</div>
-                        <span className="muted small">{relativeTime(scan.started_at)}</span>
-                      </td>
-                      <td>
-                        <Badge tone={toneForStatus(scan.status)}>{scan.status}</Badge>
-                      </td>
-                      <td className="right">{scan.long_candidates_count}</td>
-                      <td className="right">{scan.short_candidates_count}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="empty">No scans have been uploaded yet.</div>
-          )}
-        </Card>
-      </div>
+      <section className="publication-section" aria-labelledby="publications-heading">
+        <header className="publication-header">
+          <h2 id="publications-heading">Recent publications</h2>
+          <Link className="btn ghost small" href="/signals">View picks <span aria-hidden="true">↗</span></Link>
+        </header>
+        <div className="split">
+          <AdminSignalDayCard title="Today" date={today} signals={latestPublications} />
+          <AdminSignalDayCard title="Yesterday" date={yesterday} signals={previousPublications} />
+        </div>
+      </section>
     </>
+  );
+}
+
+function ConfigurationBadge({ status }: { status: string }) {
+  if (status === "CONFIGURED") return <Badge tone="green">Configured</Badge>;
+  if (status === "NOT_CONFIGURED") return <Badge tone="amber">Not configured</Badge>;
+  return <Badge>Unknown</Badge>;
+}
+
+function LatestScans({ scans }: { scans: ReturnType<typeof useApiData<Page<Scan>>> }) {
+  return (
+    <Card
+      title="Latest runs"
+      actions={<Link className="btn ghost small" href="/scans">View runs <span aria-hidden="true">↗</span></Link>}
+    >
+      {scans.loading && !scans.data ? (
+        <Spinner label="Loading scans" />
+      ) : scans.data?.items.length ? (
+        <div className="table-wrap overview-table-wrap" role="region" aria-label="Recent strategy runs" tabIndex={0}>
+          <table aria-label="Latest runs" className="overview-table">
+            <thead>
+              <tr>
+                <th scope="col">Scan</th>
+                <th scope="col">Status</th>
+                <th scope="col" className="right">Symbols read</th>
+                <th scope="col" className="right">LONG</th>
+                <th scope="col" className="right">SHORT</th>
+              </tr>
+            </thead>
+            <tbody>
+              {scans.data.items.map((scan) => (
+                <tr key={scan.id}>
+                  <td>
+                    <strong>{scan.scan_type === "AVWAP_PATTERN" ? "AVWAP pattern" : "Private strategy"}</strong>
+                    <time dateTime={scan.started_at} className="muted small" title={relativeTime(scan.started_at)}>{formatDateTime(scan.started_at)}</time>
+                  </td>
+                  <td><Badge tone={toneForStatus(scan.status)}>{scan.status.replaceAll("_", " ")}</Badge></td>
+                  <td className="right nowrap">{num(scan.successful_symbols, 0)} / {num(scan.total_symbols, 0)}</td>
+                  <td className="right">{scan.scan_type === "OI" ? num(scan.long_candidates_count, 0) : "—"}</td>
+                  <td className="right">{scan.scan_type === "OI" ? num(scan.short_candidates_count, 0) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty message={scans.error ? "Recent scans are unavailable." : "No scan runs yet."} />
+      )}
+    </Card>
   );
 }
 
 function AdminSignalDayCard({
   title,
+  date,
   signals
 }: {
   title: string;
+  date: string;
   signals: ReturnType<typeof useApiData<Page<Signal>>>;
 }) {
   return (
-    <Card title={title}>
+    <Card title={title} actions={<time dateTime={date} className="muted small">{formatDate(date)}</time>}>
       {signals.loading && !signals.data ? (
-        <Spinner label={`Loading ${title.toLowerCase()}`} />
-      ) : signals.data && signals.data.items.length > 0 ? (
-        <div style={{ display: "grid", gap: 10 }}>
+        <Spinner label={`Loading ${title.toLowerCase()}’s signals`} />
+      ) : signals.data?.items.length ? (
+        <ul className="publication-list">
           {signals.data.items.map((signal) => (
-            <div key={signal.id} className="history-item">
-              <div className="flex" style={{ justifyContent: "space-between" }}>
-                <span>
-                  <strong>{signal.symbol}</strong>{" "}
-                  <Badge tone={signal.direction === "LONG" ? "green" : "red"}>{signal.direction}</Badge>{" "}
-                  {signal.target_reached ? <Badge tone="green">TARGET</Badge> : null}
-                </span>
-                <Badge tone={toneForStatus(signal.status)}>{signal.status}</Badge>
+            <li key={signal.id}>
+              <div className="publication-row">
+                <div className="flex wrap">
+                  <strong>{signal.symbol}</strong>
+                  <Badge tone={signal.direction === "LONG" ? "green" : "red"}>{signal.direction}</Badge>
+                  {signal.target_reached && signal.status !== "TARGET_HIT" ? <Badge tone="green">Target reached</Badge> : null}
+                </div>
+                <Badge tone={toneForStatus(signal.status)}>{signal.status.replaceAll("_", " ")}</Badge>
               </div>
-              <div className="muted small" style={{ marginTop: 4 }}>
-                Scan {num(signal.scan_ltp)} → {num(signal.current_ltp)} · Move {signedPercent(signal.signal_move_percent)} · {formatDateTime(signal.published_at)}
+              <div className="publication-meta muted small">
+                <span>Reference {num(signal.scan_ltp)} → {num(signal.current_ltp)}</span>
+                <span>Move {signedPercent(signal.signal_move_percent)}</span>
+                <time dateTime={signal.published_at}>{formatDateTime(signal.published_at)}</time>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
-        <div className="empty">{`No signals published ${title === "Today's signals" ? "today" : "yesterday"}.`}</div>
+        <Empty message={signals.error ? "Published picks are unavailable." : `No picks published ${title.toLowerCase()}.`} />
       )}
     </Card>
   );

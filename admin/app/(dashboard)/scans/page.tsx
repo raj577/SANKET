@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 
 import {
   Badge,
@@ -175,8 +176,8 @@ export default function ScansPage() {
   const [depth, setDepth] = useState(5);
   const [expiry, setExpiry] = useState("");
   const [starting, setStarting] = useState(false);
-  const [startMessage, setStartMessage] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
+  const [pickRunId, setPickRunId] = useState<string | null>(null);
 
   const [patternPage, setPatternPage] = useState(1);
   const [patternSymbols, setPatternSymbols] = useState("");
@@ -202,6 +203,29 @@ export default function ScansPage() {
     scan_type: "OI"
   })}`;
   const { data, loading, error, reload } = useApiData<Page<Scan>>(path);
+  const pickRun = useApiData<Scan>(pickRunId ? `/admin/scans/${pickRunId}` : null);
+  const currentPickRun = pickRun.data?.id === pickRunId ? pickRun.data : null;
+  const pickStatus = currentPickRun?.status;
+  const pickIsWorking = starting || (
+    Boolean(pickRunId) &&
+    (!currentPickRun || pickStatus === "PENDING" || pickStatus === "RUNNING")
+  );
+
+  useEffect(() => {
+    if (pickRunId) return;
+    const running = data?.items.find((scan) => scan.status === "PENDING" || scan.status === "RUNNING");
+    if (running) setPickRunId(running.id);
+  }, [data, pickRunId]);
+
+  useEffect(() => {
+    if (!pickRunId || (pickStatus && pickStatus !== "PENDING" && pickStatus !== "RUNNING")) return;
+    const timer = window.setInterval(pickRun.reload, 3000);
+    return () => window.clearInterval(timer);
+  }, [pickRunId, pickStatus, pickRun.reload]);
+
+  useEffect(() => {
+    if (pickStatus === "COMPLETED" || pickStatus === "PARTIAL" || pickStatus === "FAILED") reload();
+  }, [pickStatus, reload]);
 
   const patternPath = `/admin/scans${buildQuery({
     page: patternPage,
@@ -280,7 +304,6 @@ export default function ScansPage() {
   async function runOiScan() {
     setStarting(true);
     setStartError(null);
-    setStartMessage(null);
     const parsed = symbols
       .split(/[\s,]+/)
       .map((item) => item.trim().toUpperCase())
@@ -291,11 +314,11 @@ export default function ScansPage() {
         depth,
         expiry: expiry || null
       });
-      setStartMessage(`Scan ${scan.id.slice(0, 8)} queued. Candidates appear when it finishes.`);
+      setPickRunId(scan.id);
       setPage(1);
       reload();
     } catch (err) {
-      setStartError(err instanceof Error ? err.message : "Unable to start the OI scan");
+      setStartError(err instanceof Error ? err.message : "Unable to start the strategy run");
     } finally {
       setStarting(false);
     }
@@ -398,10 +421,7 @@ export default function ScansPage() {
 
   return (
     <>
-      <Card
-        title="Run OI scan"
-        actions={<Badge tone="blue">No extension</Badge>}
-      >
+      <Card title="Generate strategy picks">
         <div className="filters" style={{ marginBottom: 14 }}>
           <Field label="Symbols" hint="Comma or newline separated. Blank uses the saved watchlist.">
             <textarea
@@ -425,18 +445,29 @@ export default function ScansPage() {
             <input type="date" value={expiry} onChange={(event) => setExpiry(event.target.value)} />
           </Field>
           <div className="flex" style={{ alignItems: "flex-end" }}>
-            <button className="btn" onClick={runOiScan} disabled={starting}>
-              {starting ? "Starting…" : "Run OI scan"}
+            <button className="btn" onClick={runOiScan} disabled={pickIsWorking}>
+              {starting ? "Starting…" : "Run strategy"}
             </button>
           </div>
         </div>
-        {startMessage ? <div className="success-text">{startMessage}</div> : null}
-        <ErrorText error={startError} />
-        <div className="muted small">
-          Fetches FYERS option-chain OI changes and runs the same versioned filter. The
-          generated CSV is archived like an extension upload. FYERS must be connected
-          under Settings first.
-        </div>
+        <ErrorText error={startError || pickRun.error} />
+        {pickIsWorking ? (
+          <div className="pick-run-progress" role="status">
+            <strong>{pickStatus === "RUNNING" ? "Analyzing the watchlist" : "Checking strategy status"}</strong>
+            {currentPickRun?.last_progress_symbol ? <span>Processing {currentPickRun.last_progress_symbol}</span> : null}
+            <div className="pick-run-track" aria-hidden="true"><span /></div>
+          </div>
+        ) : pickStatus === "FAILED" ? (
+          <div className="error-text" role="status">The strategy run failed. Check the run details.</div>
+        ) : currentPickRun && (pickStatus === "COMPLETED" || pickStatus === "PARTIAL") ? (
+          <div className="pick-run-progress picks-reveal">
+            <div className="flex wrap" role="status">
+              <strong>{currentPickRun.long_candidates_count + currentPickRun.short_candidates_count} candidates available</strong>
+              {pickStatus === "PARTIAL" ? <Badge tone="amber">Partial run</Badge> : null}
+            </div>
+            <Link className="btn ghost small" href="/candidates">Review candidates</Link>
+          </div>
+        ) : null}
       </Card>
 
       <Card
@@ -500,13 +531,12 @@ export default function ScansPage() {
 
         <div className="muted small" style={{ marginTop: 14 }}>
           Detects the original contract-start AVWAP patterns — TOUCH, HUGGING,
-          CONSOLIDATION and RECLAIM — from completed FYERS candles only. This scanner is
-          independent of the OI scanner and its scoring.
+          CONSOLIDATION and RECLAIM from completed FYERS futures candles.
         </div>
       </Card>
 
       <Card
-        title="Scan runs"
+        title="Strategy runs"
         actions={
           <button className="btn ghost small" onClick={reload}>
             Refresh
@@ -692,7 +722,7 @@ export default function ScansPage() {
               <dd>{detail.successful_symbols} successful · {detail.failed_symbols} failed · {detail.total_symbols} total</dd>
               <dt>Last progress</dt>
               <dd>{detail.last_progress_symbol || "—"}</dd>
-              <dt>Scanner version</dt>
+              <dt>Strategy version</dt>
               <dd className="mono">{detail.scanner_version || "—"}</dd>
               <dt>CSV file</dt>
               <dd className="mono small">{detail.csv_filename || "—"}</dd>
@@ -701,12 +731,6 @@ export default function ScansPage() {
               <dt>Error / warnings</dt>
               <dd>{detail.error_message || (detail.warnings.length ? detail.warnings.join("; ") : "—")}</dd>
             </dl>
-            {detail.scanner_config ? (
-              <div>
-                <div className="section-title">Scanner configuration</div>
-                <pre className="code-block">{JSON.stringify(detail.scanner_config, null, 2)}</pre>
-              </div>
-            ) : null}
           </div>
         ) : null}
       </Modal>
@@ -757,7 +781,7 @@ export default function ScansPage() {
                 {patternDetail.failed_symbols} failed ·{" "}
                 {patternDetail.total_symbols} total
               </dd>
-              <dt>Scanner version</dt>
+              <dt>Strategy version</dt>
               <dd className="mono">{patternDetail.scanner_version || "—"}</dd>
               <dt>Detections</dt>
               <dd>
@@ -894,23 +918,6 @@ export default function ScansPage() {
               )}
             </div>
 
-            {patternDetail.pattern_config ? (
-              <div>
-                <div className="section-title">Detector configuration</div>
-                <pre className="code-block">
-                  {JSON.stringify(patternDetail.pattern_config, null, 2)}
-                </pre>
-              </div>
-            ) : null}
-
-            {patternDetail.scanner_config ? (
-              <div>
-                <div className="section-title">Execution metadata</div>
-                <pre className="code-block">
-                  {JSON.stringify(patternDetail.scanner_config, null, 2)}
-                </pre>
-              </div>
-            ) : null}
           </div>
         ) : null}
       </Modal>

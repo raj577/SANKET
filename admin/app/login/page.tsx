@@ -36,9 +36,9 @@ export default function LoginPage() {
     <div className="login-page">
       <form className="login-card" onSubmit={onSubmit}>
         <div className="brand">
-          <span className="brand-mark">OI</span>
+          <span className="brand-mark">MP</span>
           <div>
-            <strong>Sensibull OI</strong>
+            <strong>Market Picks</strong>
             <span>Admin Console</span>
           </div>
         </div>

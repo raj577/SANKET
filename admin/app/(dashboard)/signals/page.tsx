@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { MarketReference } from "@/components/market-reference";
 import { Badge, Card, Empty, ErrorText, Field, Modal, Pagination, Spinner } from "@/components/ui";
 import { api, buildQuery } from "@/lib/api";
 import {
@@ -142,7 +143,7 @@ export default function SignalsPage() {
       {message ? <div className="success-text">{message}</div> : null}
 
       <Card
-        title="Published signals"
+        title="Published picks"
         actions={
           <button className="btn ghost small" onClick={reload}>
             Refresh
@@ -194,7 +195,7 @@ export default function SignalsPage() {
                     <th>Symbol</th>
                     <th>Direction</th>
                     <th>Status</th>
-                    <th className="right">Scan LTP</th>
+                    <th className="right">Reference price</th>
                     <th className="right">Entry</th>
                     <th className="right">Target</th>
                     <th className="right">Stop</th>
@@ -262,11 +263,9 @@ export default function SignalsPage() {
             <dl className="kv">
               <dt>Status</dt>
               <dd><Badge tone={toneForStatus(detail.status)}>{detail.status}</Badge></dd>
-              <dt>Grade / score</dt>
-              <dd>{detail.grade || "—"} · {detail.score ? num(detail.score, 0) : "—"}</dd>
-              <dt>Scan LTP</dt>
+              <dt>Reference price</dt>
               <dd>{num(detail.scan_ltp)} at {formatDateTime(detail.scan_timestamp)}</dd>
-              <dt>Move (scan → latest)</dt>
+              <dt>Move since reference</dt>
               <dd className={detail.signal_move_percent === null ? "" : detail.signal_move_percent >= 0 ? "pnl-pos" : "pnl-neg"}>
                 {signedPercent(detail.signal_move_percent)}
               </dd>
@@ -284,9 +283,8 @@ export default function SignalsPage() {
               <dd>{formatDateTime(detail.stoploss_hit_at)}</dd>
               <dt>Closed</dt>
               <dd>{formatDateTime(detail.closed_at)}</dd>
-              <dt>Reason</dt>
-              <dd>{detail.reason || "—"}</dd>
             </dl>
+            <MarketReference reference={detail.market_reference} />
             <div>
               <div className="section-title">Price history</div>
               {detail.price_history.length ? (

@@ -5,8 +5,8 @@ import { AuthProvider } from "@/components/auth-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Sensibull OI Admin",
-  description: "Manage OI scans, candidates and published signals"
+  title: "Market Picks Admin",
+  description: "Manage strategy runs, candidates and published picks"
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -44,9 +44,7 @@ export interface Scan {
 }
 
 export interface ScanDetail extends Scan {
-  scanner_config: Record<string, unknown> | null;
   warnings: string[];
-  pattern_config: Record<string, unknown> | null;
   pattern_summary: PatternSummary | null;
   pattern_candidates: PatternCandidate[];
   pattern_progress: PatternProgress | null;
@@ -110,8 +108,6 @@ export interface PatternCandidate {
   pattern_start: string | null;
   pattern_end: string | null;
   status: "PENDING" | "APPROVED" | "REJECTED" | "PUBLISHED" | "EXPIRED";
-  reason: string;
-  detector_metadata: Record<string, unknown> | null;
   created_at: string;
 }
 
@@ -142,14 +138,21 @@ export interface Candidate {
   symbol: string;
   direction: "LONG" | "SHORT";
   scan_ltp: string;
-  score: string;
-  grade: string;
-  reason: string;
-  confirmation_count: number;
   scanned_at: string;
   status: "PENDING" | "APPROVED" | "REJECTED" | "PUBLISHED" | "EXPIRED";
   created_at: string;
   history?: CandidateHistory | null;
+}
+
+export interface CandidateStockContext {
+  company_name: string | null;
+  sector: string | null;
+  sector_status: "classified" | "unlisted" | "unavailable" | "index";
+  sector_source: "configured_csv" | "nifty_snapshot" | "nifty_reference" | null;
+  market_reference: PickMarketReference;
+  highlights: string[];
+  previous_seen_at: string | null;
+  ai_status: "ready" | "not_configured" | "unavailable";
 }
 
 export interface Signal {
@@ -185,11 +188,16 @@ export interface PricePoint {
 }
 
 export interface SignalDetail extends Signal {
-  reason: string | null;
-  grade: string | null;
-  score: string | null;
+  market_reference: PickMarketReference;
   scan_timestamp: string | null;
   price_history: PricePoint[];
+}
+
+export interface PickMarketReference {
+  futures_session: string | null;
+  futures_open_interest: number | null;
+  delivery_session: string | null;
+  delivery_percent: number | null;
 }
 
 export interface Archive {
@@ -322,8 +330,6 @@ export interface PerformanceSymbol {
   symbol: string;
   provider_symbol: string;
   direction: "LONG" | "SHORT";
-  grade: string;
-  score: string;
   scan_ltp: string;
   scanned_at: string;
   candidate_status: string;
