@@ -427,8 +427,6 @@ def build_report(
                         "symbol": symbol,
                         "provider_symbol": provider_symbol,
                         "direction": candidate.direction,
-                        "grade": candidate.grade,
-                        "score": candidate.score,
                         "scan_ltp": candidate.scan_ltp,
                         "scanned_at": candidate.scanned_at,
                         "candidate_status": candidate.status,

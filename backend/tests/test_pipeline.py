@@ -147,8 +147,14 @@ def test_approve_publish_and_target_tracking(client, admin_headers, sample_csv_b
     assert detail.status_code == 200
     detail_body = detail.json()
     assert detail_body["status"] == "TARGET_HIT"
+    assert {"reason", "grade", "score"}.isdisjoint(detail_body)
     assert Decimal(detail_body["current_ltp"]) == target
     assert any(point["event_type"] == "TARGET_HIT" for point in detail_body["price_history"])
+
+    public_detail = client.get(f"{API}/signals/{signal['id']}", headers=admin_headers)
+    assert public_detail.status_code == 200
+    assert {"reason", "grade", "score"}.isdisjoint(public_detail.json())
+    assert "market_reference" in public_detail.json()
 
     history = client.get(
         f"{API}/signals/{signal['id']}/history", headers=admin_headers

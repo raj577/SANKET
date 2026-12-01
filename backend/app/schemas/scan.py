@@ -3,10 +3,12 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from app.schemas.common import ORMModel
+from app.schemas.market_reference import PickMarketReference
 
 
 class ScanCreateRequest(ORMModel):
@@ -106,8 +108,6 @@ class PatternCandidateOut(ORMModel):
     pattern_start: datetime | None
     pattern_end: datetime | None
     status: str
-    reason: str
-    detector_metadata: dict | None
     created_at: datetime
 
 
@@ -135,9 +135,7 @@ class PatternProgressOut(ORMModel):
 
 
 class ScanDetailOut(ScanOut):
-    scanner_config: dict | None = None
     warnings: list[str] = Field(default_factory=list)
-    pattern_config: dict | None = None
     pattern_summary: dict | None = None
     pattern_candidates: list[PatternCandidateOut] = Field(default_factory=list)
     pattern_progress: PatternProgressOut | None = None
@@ -164,10 +162,6 @@ class CandidateOut(ORMModel):
     symbol: str
     direction: str
     scan_ltp: Decimal
-    score: Decimal
-    grade: str
-    reason: str
-    confirmation_count: int
     scanned_at: datetime
     status: str
     created_at: datetime
@@ -178,6 +172,17 @@ class CandidateOut(ORMModel):
 class CandidateDetailOut(CandidateOut):
     signal_id: uuid.UUID | None = None
     scan_status: str | None = None
+
+
+class CandidateStockContextOut(BaseModel):
+    company_name: str | None = None
+    sector: str | None = None
+    sector_status: Literal["classified", "unlisted", "unavailable", "index"]
+    sector_source: Literal["configured_csv", "nifty_snapshot", "nifty_reference"] | None = None
+    market_reference: PickMarketReference = Field(default_factory=PickMarketReference)
+    highlights: list[str]
+    previous_seen_at: datetime | None = None
+    ai_status: Literal["ready", "not_configured", "unavailable"]
 
 
 class CollectorStatusOut(ORMModel):

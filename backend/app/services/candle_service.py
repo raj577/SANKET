@@ -421,7 +421,7 @@ def create_backfill(
     cleaned = normalize_symbols(symbols)
     if not cleaned:
         raise ValidationError(
-            "No symbols to fetch; run an OI scan first or widen the date range"
+            "No symbols to fetch. Run the strategy or widen the date range."
         )
     if len(cleaned) > settings.performance_max_symbols_per_run:
         raise ValidationError(

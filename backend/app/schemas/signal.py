@@ -7,6 +7,7 @@ from decimal import Decimal
 from pydantic import Field
 
 from app.schemas.common import ORMModel
+from app.schemas.market_reference import PickMarketReference
 
 
 class PublishSignalRequest(ORMModel):
@@ -73,8 +74,6 @@ class SignalSummaryOut(ORMModel):
 
 
 class SignalDetailOut(SignalOut):
-    reason: str | None = None
-    grade: str | None = None
-    score: Decimal | None = None
+    market_reference: PickMarketReference = Field(default_factory=PickMarketReference)
     scan_timestamp: datetime | None = None
     price_history: list[PricePointOut] = Field(default_factory=list)

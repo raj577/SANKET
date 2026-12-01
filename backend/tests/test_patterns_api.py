@@ -203,7 +203,8 @@ def test_scan_detail_returns_pattern_candidates_and_config(
 
     assert payload["scan_type"] == ScanType.AVWAP_PATTERN.value
     assert payload["timeframe"] == "60"
-    assert payload["pattern_config"]["max_body_ratio"] == 0.35
+    assert "pattern_config" not in payload
+    assert "scanner_config" not in payload
     assert payload["pattern_summary"]["matches"] == 1
     assert payload["pattern_summary"]["timeframe"] == "60"
 
@@ -223,7 +224,8 @@ def test_scan_detail_returns_pattern_candidates_and_config(
     assert candidate["window_range_pct"]
     assert candidate["touched"] is True
     assert candidate["pattern_end"]
-    assert candidate["detector_metadata"]["pattern_type"] == "AVWAP CONSOLIDATION"
+    assert "detector_metadata" not in candidate
+    assert "reason" not in candidate
     assert "confidence" not in candidate
     assert "score" not in candidate
 
@@ -275,7 +277,7 @@ def test_oi_scan_detail_has_no_pattern_payload(
     assert payload["scan_type"] == ScanType.OI.value
     assert payload["pattern_candidates"] == []
     assert payload["pattern_summary"] is None
-    assert payload["pattern_config"] is None
+    assert "pattern_config" not in payload
     assert payload["pattern_progress"] is None
     assert payload["pattern_symbols"] == []
 
@@ -304,7 +306,7 @@ def test_approve_and_reject_pattern_candidates(
     )
     assert rejected.status_code == 200
     assert rejected.json()["status"] == CandidateStatus.REJECTED.value
-    assert rejected.json()["reason"]
+    assert "reason" not in rejected.json()
 
     listing = client.get(
         f"{API}/admin/pattern-candidates",

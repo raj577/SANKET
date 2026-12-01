@@ -37,6 +37,7 @@ from app.schemas.scan import (
     CandidateHistoryOut,
     CandidateOut,
     CandidateRejectRequest,
+    CandidateStockContextOut,
     KotakScanRequest,
     PatternCandidateOut,
     PatternProgressOut,
@@ -56,6 +57,7 @@ from app.schemas.signal import (
 )
 from app.services import (
     audit_service,
+    candidate_context_service,
     candidate_history_service,
     candidate_service,
     candle_service,
@@ -332,7 +334,6 @@ def get_scan(scan_id: uuid.UUID, db: Session = Depends(get_db)) -> ScanDetailOut
         rows = pattern_scan_service.candidates_for_scan(db, scan.id)
         out.pattern_candidates = [PatternCandidateOut.model_validate(row) for row in rows]
         out.pattern_summary = pattern_scan_service.pattern_summary(scan, rows)
-        out.pattern_config = (scan.scanner_config or {}).get("detector")
         out.pattern_progress = PatternProgressOut.model_validate(
             pattern_scan_service.pattern_progress(scan, matched=len(rows))
         )
@@ -391,6 +392,17 @@ def get_candidate(candidate_id: uuid.UUID, db: Session = Depends(get_db)) -> Can
     out.signal_id = signal.id if signal else None
     out.scan_status = candidate.scan.status if candidate.scan else None
     return out
+
+
+@router.post("/candidates/{candidate_id}/context", response_model=CandidateStockContextOut)
+def candidate_stock_context(
+    candidate_id: uuid.UUID, db: Session = Depends(get_db),
+) -> CandidateStockContextOut:
+    candidate = candidate_service.get_candidate(db, candidate_id)
+    history = candidate_history_service.history_map(db, [candidate]).get(candidate.id)
+    return candidate_context_service.stock_context(
+        candidate.symbol, candidate.direction, CandidateHistoryOut.model_validate(history or {}),
+    )
 
 
 @router.post("/candidates/{candidate_id}/approve", response_model=CandidateOut)

@@ -54,8 +54,6 @@ class PerformanceSymbolOut(BaseModel):
     symbol: str
     provider_symbol: str
     direction: str
-    grade: str
-    score: Decimal
     scan_ltp: Decimal
     scanned_at: datetime
     candidate_status: str

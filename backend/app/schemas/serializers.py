@@ -6,6 +6,7 @@ from typing import Any
 
 from app.core.config import get_settings
 from app.core.timeutils import ensure_aware, utcnow
+from app.market_data.pick_reference import reference_for
 from app.models.enums import SignalStatus
 from app.models.signal import PublishedSignal
 from app.schemas.scan import ArchiveOut, ScanOut
@@ -106,11 +107,9 @@ def signal_detail_out(
 ) -> SignalDetailOut:
     out = SignalDetailOut.model_validate(signal)
     _apply_signal_derived(out, signal)
+    out.market_reference = reference_for(signal.symbol)
     candidate = signal.candidate
     if candidate is not None:
-        out.reason = candidate.reason
-        out.grade = candidate.grade
-        out.score = candidate.score
         out.scan_timestamp = candidate.scanned_at
     if price_history is not None:
         out.price_history = [PricePointOut.model_validate(row) for row in price_history]

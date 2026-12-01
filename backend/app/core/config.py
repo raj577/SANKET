@@ -5,7 +5,7 @@ import secrets
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -75,6 +75,13 @@ class Settings(BaseSettings):
     # --- Scanner ----------------------------------------------------------
     scanner_min_grade: str = "C"
     scanner_allow_publish_without_stop_loss: bool = False
+
+    # --- Candidate stock context ------------------------------------------
+    groq_api_key: SecretStr | None = None
+    groq_model: str = "openai/gpt-oss-20b"
+    stock_sector_csv_path: str | None = None
+    pick_futures_bhavcopy_path: str | None = None
+    pick_delivery_report_path: str | None = None
 
     # --- FYERS ------------------------------------------------------------
     fyers_app_id: str | None = None
