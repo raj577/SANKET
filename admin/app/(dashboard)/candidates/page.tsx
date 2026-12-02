@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { ExperimentalWatchlist } from "@/components/experimental-watchlist";
 import { MarketReference } from "@/components/market-reference";
 import { Badge, Card, Empty, ErrorText, Field, Modal, Pagination, Spinner } from "@/components/ui";
 import { api, buildQuery } from "@/lib/api";
@@ -189,8 +190,8 @@ export default function CandidatesPage() {
   }
 
   return (
-    <>
-      {message ? <div className="success-text">{message}</div> : null}
+    <div className="operations-grid">
+      {message ? <div className="success-text" style={{ gridColumn: "1 / -1" }}>{message}</div> : null}
       <Card
         title="Candidates"
         actions={
@@ -325,6 +326,7 @@ export default function CandidatesPage() {
           <Empty message="No candidates match these filters." />
         )}
       </Card>
+      <ExperimentalWatchlist key={scanId} scanId={scanId} direction={direction} symbol={symbol} />
 
       <Modal
         open={Boolean(stockContext)}
@@ -404,7 +406,7 @@ export default function CandidatesPage() {
           </form>
         ) : null}
       </Modal>
-    </>
+    </div>
   );
 }
 
