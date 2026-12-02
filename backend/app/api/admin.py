@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import require_admin
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
-from app.core.timeutils import to_ist, utcnow
+from app.core.timeutils import ensure_aware, to_ist, utcnow
 from app.db.session import get_db
 from app.models.audit import AdminAuditLog
 from app.models.collector import CollectorToken
@@ -38,6 +38,8 @@ from app.schemas.scan import (
     CandidateOut,
     CandidateRejectRequest,
     CandidateStockContextOut,
+    ExperimentalWatchlistItemOut,
+    ExperimentalWatchlistOut,
     KotakScanRequest,
     PatternCandidateOut,
     PatternProgressOut,
@@ -345,6 +347,21 @@ def get_scan(scan_id: uuid.UUID, db: Session = Depends(get_db)) -> ScanDetailOut
 
 
 # -------------------------------------------------------------------------- candidates
+
+
+@router.get("/experimental-watchlist", response_model=ExperimentalWatchlistOut)
+def experimental_watchlist(
+    scan_id: uuid.UUID | None = None, db: Session = Depends(get_db)
+) -> ExperimentalWatchlistOut:
+    scan, saved = scan_service.experimental_watchlist(db, scan_id)
+    if scan is None:
+        return ExperimentalWatchlistOut()
+    return ExperimentalWatchlistOut(
+        scan_id=scan.id,
+        started_at=ensure_aware(scan.started_at),
+        available=saved is not None,
+        items=[ExperimentalWatchlistItemOut.model_validate(row) for row in saved.items] if saved else [],
+    )
 
 
 @router.get("/candidates", response_model=Page[CandidateOut])

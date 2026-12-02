@@ -117,6 +117,17 @@ class ScanCandidate(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
 
 
+class ExperimentalWatchlist(TimestampMixin, Base):
+    """The derived experimental results for one OI scan."""
+
+    __tablename__ = "experimental_watchlists"
+
+    scan_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("scan_runs.id", ondelete="CASCADE"), primary_key=True
+    )
+    items: Mapped[list[dict]] = mapped_column(JSONType, nullable=False)
+
+
 class PatternCandidate(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     """One AVWAP pattern detection for one instrument/timeframe.
 

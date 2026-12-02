@@ -22,6 +22,10 @@ from app.core.timeutils import to_ist, utcnow
 logger = get_logger(__name__)
 
 
+class ArchivedCsvNotFound(StorageError):
+    """The archive reference exists, but there is no CSV at that location."""
+
+
 @dataclass(frozen=True)
 class StoredCsv:
     filename: str
@@ -113,9 +117,11 @@ class LocalStorageBackend:
     def read_bytes(self, relative_path: str) -> bytes:
         path = self._resolve(relative_path)
         if not path.is_file():
-            raise StorageError("CSV archive not found")
+            raise ArchivedCsvNotFound("CSV archive not found")
         try:
             return path.read_bytes()
+        except FileNotFoundError as exc:
+            raise ArchivedCsvNotFound("CSV archive not found") from exc
         except OSError as exc:
             raise StorageError(f"Unable to read CSV archive: {exc}") from exc
 
@@ -192,9 +198,15 @@ class S3StorageBackend:
         )
 
     def read_bytes(self, relative_path: str) -> bytes:
+        from botocore.exceptions import ClientError
+
         buffer = io.BytesIO()
         try:
             self.client.download_fileobj(self.bucket, self._key(relative_path), buffer)
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
+                raise ArchivedCsvNotFound("CSV archive not found") from exc
+            raise StorageError(f"Unable to read CSV archive: {exc}") from exc
         except Exception as exc:  # noqa: BLE001
             raise StorageError(f"Unable to read CSV archive: {exc}") from exc
         return buffer.getvalue()

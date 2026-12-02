@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from decimal import Decimal
 
-from app.models.scan import ScanRun
+from app.models.scan import ExperimentalWatchlist, ScanRun
 from app.models.signal import PublishedSignal
 from app.market_data.price_tracker import apply_price_tick
 
@@ -79,6 +79,123 @@ def test_collector_pipeline_archives_csv_and_persists_candidates(
     )
     assert completed.status_code == 200
     assert completed.json()["status"] == "COMPLETED"
+
+
+def test_experimental_watchlist_is_saved_without_affecting_candidates(client, admin_headers, db_session):
+    from app.services.csv_storage import get_storage
+    from app.services.oi_scan_builder import rows_to_csv
+
+    long_near_miss = {
+        "Symbol": "LONG_NEAR",
+        "Spot": 1000,
+        "ATM_PutOI": 100,
+        "ATM_CallOI": 0,
+        "PE_ITM1_PutOI": 120,
+        "PE_ITM1_Strike": 1010,
+        "PE_ITM2_PutOI": 60,
+        "PE_ITM3_PutOI": 0,
+        "PE_ITM7_PutOI": 1200,
+        "PE_ITM7_Strike": 1070,
+        "PE_OTM1_PutOI": 20,
+        "PE_OTM2_PutOI": 0,
+        "CE_ITM1_CallOI": -30,
+        "CE_ITM2_CallOI": 0,
+        "CE_OTM1_CallOI": 5,
+    }
+    short_near_miss = {
+        "Symbol": "SHORT_NEAR",
+        "Spot": 1000,
+        "ATM_PutOI": 15,
+        "ATM_CallOI": 200,
+        "CE_ITM1_CallOI": 100,
+        "CE_ITM1_Strike": 990,
+        "CE_ITM2_CallOI": 250,
+        "CE_ITM2_Strike": 980,
+        "CE_ITM3_CallOI": 0,
+        "CE_ITM7_CallOI": 250,
+        "CE_ITM7_Strike": 930,
+        "CE_OTM1_CallOI": 30,
+        "CE_OTM2_CallOI": 0,
+        "PE_ITM1_PutOI": 5,
+        "PE_ITM2_PutOI": 6,
+        "PE_OTM1_PutOI": -20,
+    }
+    scan_id = _create_and_upload(client, rows_to_csv([
+        dict(long_near_miss, PE_ITM7_Strike=1100),
+        dict(long_near_miss, Symbol="MAIN_ONLY", CE_OTM1_CallOI=-5),
+        dict(long_near_miss, Symbol="MAIN_ONLY"),
+        long_near_miss,
+        short_near_miss,
+        dict(long_near_miss, Symbol="MISSING_STRIKE", PE_ITM7_Strike=""),
+        dict(short_near_miss, Symbol="TWO_FAILED", PE_OTM1_PutOI=0),
+    ], depth=7))
+    scan = db_session.get(ScanRun, uuid.UUID(scan_id))
+    saved = db_session.get(ExperimentalWatchlist, scan.id)
+    assert saved is not None
+    assert get_storage().delete(scan.csv_storage_path)
+
+    path = f"{API}/admin/experimental-watchlist"
+    pending = client.post(f"{API}/collector/scans", headers=COLLECTOR_HEADERS, json={}).json()
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=admin_headers, params={"scan_id": pending["id"]}).json() == {
+        "scan_id": None, "started_at": None, "available": False, "items": [],
+    }
+
+    response = client.get(path, headers=admin_headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["scan_id"] == scan_id
+    assert body["available"] is True
+    assert client.get(path, headers=admin_headers, params={"scan_id": scan_id}).json() == body
+    assert body["items"] == [
+        {"symbol": "LONG_NEAR", "direction": "LONG", "target_option_type": "CE", "target_strike": 1070},
+        {"symbol": "MISSING_STRIKE", "direction": "LONG", "target_option_type": "CE", "target_strike": None},
+        {"symbol": "SHORT_NEAR", "direction": "SHORT", "target_option_type": "PE", "target_strike": 980},
+    ]
+    existing = client.get(
+        f"{API}/admin/candidates", headers=admin_headers, params={"scan_id": scan_id}
+    ).json()["items"]
+    assert [(item["symbol"], item["direction"], item["status"]) for item in existing] == [
+        ("MAIN_ONLY", "LONG", "PENDING"),
+    ]
+
+
+def test_legacy_experimental_watchlist_is_saved_when_archive_becomes_available(
+    client, admin_headers, db_session, monkeypatch, sample_csv_bytes,
+):
+    from app.services import scan_service
+    from app.services.csv_storage import ArchivedCsvNotFound, get_storage
+
+    def fail_experimental_write(*_args):
+        raise RuntimeError("experimental write unavailable")
+
+    # Simulate a scan with saved official results but no experimental snapshot.
+    with monkeypatch.context() as patch:
+        patch.setattr(scan_service, "_build_experimental_watchlist", fail_experimental_write)
+        scan_id = _create_and_upload(client, sample_csv_bytes)
+    scan = db_session.get(ScanRun, uuid.UUID(scan_id))
+    assert (scan.status, scan.long_candidates_count, scan.short_candidates_count) == ("COMPLETED", 8, 7)
+    assert db_session.get(ExperimentalWatchlist, scan.id) is None
+
+    def missing_archive(_path):
+        raise ArchivedCsvNotFound("CSV archive not found")
+
+    path = f"{API}/admin/experimental-watchlist"
+    with monkeypatch.context() as patch:
+        patch.setattr(get_storage(), "read_bytes", missing_archive)
+        missing = client.get(path, headers=admin_headers)
+    assert missing.status_code == 200, missing.text
+    assert missing.json()["scan_id"] == scan_id
+    assert missing.json()["available"] is False
+    assert missing.json()["items"] == []
+
+    restored = client.get(path, headers=admin_headers)
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["available"] is True
+    assert restored.json()["items"]
+    assert db_session.get(ExperimentalWatchlist, scan.id) is not None
+    assert get_storage().delete(scan.csv_storage_path)
+    assert client.get(path, headers=admin_headers).json() == restored.json()
 
 
 def test_approve_publish_and_target_tracking(client, admin_headers, sample_csv_bytes, db_session):

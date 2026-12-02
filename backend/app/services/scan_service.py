@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import io
 import uuid
+from dataclasses import asdict
 from datetime import datetime
 
 import pandas as pd
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -14,11 +16,12 @@ from app.core.exceptions import ConflictError, NotFoundError, StorageError, Vali
 from app.core.logging import get_logger
 from app.core.timeutils import ensure_aware, utcnow
 from app.models.enums import CandidateStatus, ScanStatus, ScanType
-from app.models.scan import ScanCandidate, ScanRun
+from app.models.scan import ExperimentalWatchlist, ScanCandidate, ScanRun
 from app.scanner.engine import ScanResult, scan_dataframe
-from app.scanner.scoring import ScannerConfig
+from app.scanner.near_miss import scan_near_misses
+from app.scanner.scoring import DEFAULT_CONFIG, ScannerConfig
 from app.services import settings_service
-from app.services.csv_storage import get_storage
+from app.services.csv_storage import ArchivedCsvNotFound, get_storage
 from app.services.notification_service import notify_scan_failed
 
 logger = get_logger(__name__)
@@ -59,6 +62,64 @@ def get_scan(db: Session, scan_id: uuid.UUID) -> ScanRun:
     if scan is None:
         raise NotFoundError("Scan not found")
     return scan
+
+
+def _build_experimental_watchlist(
+    scan_id: uuid.UUID,
+    frame: pd.DataFrame,
+    config: ScannerConfig,
+    candidate_symbols: set[str],
+) -> ExperimentalWatchlist:
+    rows = scan_near_misses(frame, config, candidate_symbols=candidate_symbols)
+    return ExperimentalWatchlist(scan_id=scan_id, items=[asdict(row) for row in rows])
+
+
+def experimental_watchlist(
+    db: Session, scan_id: uuid.UUID | None = None
+) -> tuple[ScanRun | None, ExperimentalWatchlist | None]:
+    query = select(ScanRun).where(
+        ScanRun.scan_type == ScanType.OI.value,
+        ScanRun.status.in_([ScanStatus.COMPLETED.value, ScanStatus.PARTIAL.value]),
+        ScanRun.candidates_processed.is_(True),
+        ScanRun.scanner_version.is_not(None),
+    )
+    if scan_id is not None:
+        query = query.where(ScanRun.id == scan_id)
+    scan = db.scalar(query.order_by(ScanRun.started_at.desc(), ScanRun.id.desc()).limit(1))
+    if scan is None:
+        return None, None
+
+    saved = db.get(ExperimentalWatchlist, scan.id)
+    if saved is not None or not scan.csv_storage_path:
+        return scan, saved
+
+    # Scan runs from before persistence can be filled the first time they are viewed.
+    try:
+        content = get_storage().read_bytes(scan.csv_storage_path)
+        frame = pd.read_csv(io.BytesIO(content))
+    except ArchivedCsvNotFound:
+        return scan, None
+    except ValueError as exc:
+        raise ValidationError("The archived OI CSV could not be read") from exc
+
+    existing = set(db.scalars(select(ScanCandidate.symbol).where(ScanCandidate.scan_id == scan.id)))
+    settings = scan.scanner_config or {}
+    config = DEFAULT_CONFIG.with_overrides(
+        long_enabled=settings.get("long_enabled", DEFAULT_CONFIG.long_enabled),
+        short_enabled=settings.get("short_enabled", DEFAULT_CONFIG.short_enabled),
+        confirmation_minimum=settings.get("confirmation_minimum", DEFAULT_CONFIG.confirmation_minimum),
+    )
+    saved = _build_experimental_watchlist(scan.id, frame, config, existing)
+    try:
+        with db.begin_nested():
+            db.add(saved)
+    except IntegrityError:
+        # Concurrent viewers may have generated the same historical watchlist.
+        saved = db.get(ExperimentalWatchlist, scan.id)
+        if saved is None:
+            raise
+    db.commit()
+    return scan, saved
 
 
 def record_progress(
@@ -220,6 +281,14 @@ def handle_csv_upload(
         )
         scan.completed_at = utcnow()
         scan.error_message = "; ".join(result.warnings) if result.warnings else None
+        db.flush()
+        # The main scan can complete even if the experimental write fails.
+        try:
+            with db.begin_nested():
+                candidate_symbols = {row.symbol[:32] for row in [*result.longs, *result.shorts]}
+                db.add(_build_experimental_watchlist(scan.id, frame, config, candidate_symbols))
+        except Exception:  # noqa: BLE001 - experimental results can be rebuilt from the archive
+            logger.exception("experimental_watchlist_save_failed", extra={"scan_id": str(scan.id)})
         db.commit()
         db.refresh(scan)
         return scan

@@ -129,12 +129,17 @@ def _to_candidates(frame: pd.DataFrame, direction: str, score_column: str) -> li
     return candidates
 
 
-def scan_longs(df: pd.DataFrame, config: ScannerConfig = DEFAULT_CONFIG) -> tuple[list[Candidate], str | None]:
-    data, error = _prepare(df, LONG_COLUMNS, Direction.LONG.value)
-    if data is None:
-        return [], error
-
-    checks = pd.DataFrame(
+def _long_checks(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    required = pd.DataFrame(
+        {
+            "ATM_PutOI": data["ATM_PutOI"] > 0,
+            "PE_ITM1_PutOI": data["PE_ITM1_PutOI"] > 0,
+            "CE_OTM1_CallOI": data["CE_OTM1_CallOI"] < 0,
+            "ATM_CallOI": data["ATM_CallOI"] <= 0,
+        },
+        index=data.index,
+    )
+    confirmations = pd.DataFrame(
         {
             "PE_ITM2_PutOI": data["PE_ITM2_PutOI"] > 0,
             "PE_ITM3_PutOI": data["PE_ITM3_PutOI"] > 0,
@@ -144,16 +149,16 @@ def scan_longs(df: pd.DataFrame, config: ScannerConfig = DEFAULT_CONFIG) -> tupl
         },
         index=data.index,
     )
-    data = data.copy()
-    data["ConfirmationCount"] = checks.sum(axis=1)
+    return required, confirmations.sum(axis=1)
 
-    qualifies = (
-        (data["ATM_PutOI"] > 0)
-        & (data["PE_ITM1_PutOI"] > 0)
-        & (data["CE_OTM1_CallOI"] < 0)
-        & (data["ATM_CallOI"] <= 0)
-        & (data["ConfirmationCount"] >= config.confirmation_minimum)
-    )
+
+def scan_longs(df: pd.DataFrame, config: ScannerConfig = DEFAULT_CONFIG) -> tuple[list[Candidate], str | None]:
+    data, error = _prepare(df, LONG_COLUMNS, Direction.LONG.value)
+    if data is None:
+        return [], error
+
+    required, data["ConfirmationCount"] = _long_checks(data)
+    qualifies = required.all(axis=1) & (data["ConfirmationCount"] >= config.confirmation_minimum)
     data = data.loc[qualifies].copy()
     if data.empty:
         return [], None
@@ -195,12 +200,17 @@ def scan_longs(df: pd.DataFrame, config: ScannerConfig = DEFAULT_CONFIG) -> tupl
     return _to_candidates(data, Direction.LONG.value, "LongScore"), None
 
 
-def scan_shorts(df: pd.DataFrame, config: ScannerConfig = DEFAULT_CONFIG) -> tuple[list[Candidate], str | None]:
-    data, error = _prepare(df, SHORT_COLUMNS, Direction.SHORT.value)
-    if data is None:
-        return [], error
-
-    checks = pd.DataFrame(
+def _short_checks(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    required = pd.DataFrame(
+        {
+            "ATM_CallOI": data["ATM_CallOI"] > 0,
+            "CE_ITM1_CallOI": data["CE_ITM1_CallOI"] > 0,
+            "PE_OTM1_PutOI": data["PE_OTM1_PutOI"] < 0,
+            "ATM_PutOI": data["ATM_PutOI"] <= 0,
+        },
+        index=data.index,
+    )
+    confirmations = pd.DataFrame(
         {
             "CE_ITM2_CallOI": data["CE_ITM2_CallOI"] > 0,
             "CE_ITM3_CallOI": data["CE_ITM3_CallOI"] > 0,
@@ -210,16 +220,16 @@ def scan_shorts(df: pd.DataFrame, config: ScannerConfig = DEFAULT_CONFIG) -> tup
         },
         index=data.index,
     )
-    data = data.copy()
-    data["ConfirmationCount"] = checks.sum(axis=1)
+    return required, confirmations.sum(axis=1)
 
-    qualifies = (
-        (data["ATM_CallOI"] > 0)
-        & (data["CE_ITM1_CallOI"] > 0)
-        & (data["PE_OTM1_PutOI"] < 0)
-        & (data["ATM_PutOI"] <= 0)
-        & (data["ConfirmationCount"] >= config.confirmation_minimum)
-    )
+
+def scan_shorts(df: pd.DataFrame, config: ScannerConfig = DEFAULT_CONFIG) -> tuple[list[Candidate], str | None]:
+    data, error = _prepare(df, SHORT_COLUMNS, Direction.SHORT.value)
+    if data is None:
+        return [], error
+
+    required, data["ConfirmationCount"] = _short_checks(data)
+    qualifies = required.all(axis=1) & (data["ConfirmationCount"] >= config.confirmation_minimum)
     data = data.loc[qualifies].copy()
     if data.empty:
         return [], None

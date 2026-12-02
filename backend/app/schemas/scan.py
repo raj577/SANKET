@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.models.enums import Direction
 from app.schemas.common import ORMModel
 from app.schemas.market_reference import PickMarketReference
 
@@ -172,6 +173,20 @@ class CandidateOut(ORMModel):
 class CandidateDetailOut(CandidateOut):
     signal_id: uuid.UUID | None = None
     scan_status: str | None = None
+
+
+class ExperimentalWatchlistItemOut(ORMModel):
+    symbol: str
+    direction: Direction
+    target_option_type: Literal["CE", "PE"]
+    target_strike: float | None
+
+
+class ExperimentalWatchlistOut(BaseModel):
+    scan_id: uuid.UUID | None = None
+    started_at: datetime | None = None
+    available: bool = False
+    items: list[ExperimentalWatchlistItemOut] = Field(default_factory=list)
 
 
 class CandidateStockContextOut(BaseModel):
