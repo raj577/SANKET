@@ -17,7 +17,7 @@ from app.core.middleware import RequestContextMiddleware
 from app.core.timeutils import utcnow
 from app.db.base import Base
 from app.db.session import dispose_engine, get_engine, get_sessionmaker
-from app.services import settings_service, user_service
+from app.services import notification_service, settings_service, user_service
 from app.workers.price_tracker_worker import start_worker, stop_worker
 
 logger = get_logger(__name__)
@@ -94,11 +94,17 @@ async def lifespan(app: FastAPI):
         _start_tracker_when_ready(db_ready, settings.environment),
         name="price-tracker-supervisor",
     )
+    push_task = None
+    if settings.firebase_project_id and settings.environment.lower() != "test":
+        push_task = asyncio.create_task(
+            notification_service.run_worker(db_ready, settings.firebase_project_id), name="push-notifications"
+        )
     try:
         yield
     finally:
         await stop_worker(retry_task)
         await stop_worker(tracker_task)
+        await stop_worker(push_task)
         dispose_engine()
 
 

@@ -1,0 +1,99 @@
+<section id="learn-python-grade" aria-label="Build and test the scanner's Python comparison">
+  <style>
+    #learn-python-grade { display: grid; gap: var(--font-size-base, 14px); color: var(--foreground); }
+    #learn-python-grade .grade-trace { margin: 0; padding: 0; list-style: none; }
+    #learn-python-grade .grade-trace li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: .5em; padding-block: .28em; }
+    #learn-python-grade .grade-trace li::before { content: ""; justify-self: center; width: .5em; height: .5em; border-radius: 50%; background: var(--border); }
+    #learn-python-grade .grade-trace li[data-phase="return"]::before { background: var(--viz-series-1); }
+    #learn-python-grade .grade-trace li[data-phase="return"] { background: color-mix(in srgb, var(--viz-series-1) 12%, transparent); }
+    #learn-python-grade .grade-trace li[data-phase="skip"] { color: var(--muted-foreground); }
+    #learn-python-grade .grade-trace code { white-space: normal; overflow-wrap: anywhere; }
+  </style>
+  <div class="viz-controls">
+    <label class="form-label">Score to test
+      <select class="form-select" data-field="score">
+        <option>399</option><option selected>400</option><option>401</option><option>700</option>
+        <option>1000</option><option>1500</option><option>2000</option>
+      </select>
+    </label>
+    <label class="form-label">Comparison in your Python rule
+      <select class="form-select" data-field="comparison">
+        <option value="gt">&gt; (greater than)</option>
+        <option value="ge">&gt;= (greater than or equal to)</option>
+      </select>
+    </label>
+  </div>
+  <ol class="grade-trace" aria-label="Comparisons in execution order"></ol>
+  <output aria-live="polite" aria-atomic="true"></output>
+</section>
+<script>
+(() => {
+  const root = document.getElementById("learn-python-grade");
+  const scoreInput = root.querySelector('[data-field="score"]');
+  const comparisonInput = root.querySelector('[data-field="comparison"]');
+  const trace = root.querySelector(".grade-trace");
+  const feedback = root.querySelector("output");
+  const grades = [["A+", 2000], ["A", 1500], ["B+", 1000], ["B", 700], ["C", 400]];
+  const examples = [[399, "Ignore"], [400, "C"], [401, "C"], [700, "B"], [1000, "B+"], [1500, "A"], [2000, "A+"]];
+
+  function recordStep(label, action, phase) {
+    const row = document.createElement("li");
+    row.dataset.phase = phase;
+    const code = document.createElement("code");
+    code.textContent = label;
+    const result = document.createElement("span");
+    result.textContent = action;
+    row.append(code, result);
+    trace.append(row);
+  }
+
+  function render() {
+    const score = Number(scoreInput.value);
+    const includesEqual = comparisonInput.value === "ge";
+    const operator = includesEqual ? ">=" : ">";
+    const passes = (value, threshold) => includesEqual ? value >= threshold : value > threshold;
+    const actualGrade = value => grades.find(([, threshold]) => passes(value, threshold))?.[0] ?? "Ignore";
+    trace.replaceChildren();
+    let finished = false;
+    for (const [grade, threshold] of grades) {
+      const test = score + " " + operator + " " + threshold;
+      if (finished) {
+        recordStep(test, "Skipped", "skip");
+      } else if (passes(score, threshold)) {
+        recordStep(test, 'True → return "' + grade + '"', "return");
+        finished = true;
+      } else {
+        recordStep(test, "False → continue", "continue");
+      }
+    }
+    recordStep('return "Ignore"', finished ? "Skipped" : "No grade matched", finished ? "skip" : "return");
+    const passing = examples.filter(([value, grade]) => actualGrade(value) === grade).length;
+    const expectedGrade = examples.find(([value]) => value === score)[1];
+    const result = 'Returned ' + actualGrade(score) + '. Expected ' + expectedGrade + '. ';
+    feedback.textContent = result + (passing === examples.length
+      ? "All 7 checks pass. Your comparison matches the scanner."
+      : passing + " of 7 checks pass. Check what happens at exactly 400.");
+  }
+
+  function restore(state) {
+    const saved = state?.modelContent;
+    const score = examples.some(([value]) => value === saved?.score) ? saved.score : 400;
+    scoreInput.value = String(score);
+    comparisonInput.value = saved?.comparison === "ge" ? "ge" : "gt";
+    render();
+  }
+
+  root.addEventListener("change", () => {
+    render();
+    window.openai?.setWidgetState?.({
+      modelContent: {score: Number(scoreInput.value), comparison: comparisonInput.value},
+      privateContent: null
+    })?.catch(() => {});
+  });
+  window.addEventListener("openai:set_globals", event => {
+    const globals = event.detail?.globals;
+    if (globals && "widgetState" in globals) restore(globals.widgetState);
+  });
+  restore(window.openai?.widgetState);
+})();
+</script>

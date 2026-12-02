@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.timeutils import utcnow
 from app.models.enums import Direction, PriceEventType, SignalStatus
 from app.models.signal import PublishedSignal, SignalPriceHistory
+from app.services.notification_service import queue_target_hit
 
 TARGET_HIT = SignalStatus.TARGET_HIT.value
 STOPLOSS_HIT = SignalStatus.STOPLOSS_HIT.value
@@ -80,6 +81,8 @@ def apply_price_tick(
                 event_type=event,
             )
         )
+        if event == TARGET_HIT:
+            queue_target_hit(db, signal.id, signal.symbol)
         db.commit()
         db.refresh(signal)
         return {"event": event, "changed": True, "status": signal.status}

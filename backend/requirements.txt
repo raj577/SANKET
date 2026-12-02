@@ -18,3 +18,4 @@ kotakneoapi>=3.0.13,<4.0
 pyotp>=2.9,<3.0
 python-json-logger>=2.0,<4.0
 tzdata>=2024.1
+firebase-admin>=7.1,<8.0

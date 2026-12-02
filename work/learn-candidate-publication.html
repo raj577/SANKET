@@ -1,0 +1,98 @@
+<section id="learn-candidate-publication" aria-label="Practice approving and publishing an example candidate">
+  <style>
+    #learn-candidate-publication {display:grid;gap:var(--font-size-base);color:var(--foreground)}
+    #learn-candidate-publication .records {display:grid;grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr);align-items:start}
+    #learn-candidate-publication .record-name {display:block;margin-bottom:calc(var(--font-size-base)*.35);font-weight:500}
+    #learn-candidate-publication table {width:100%}
+    #learn-candidate-publication .records th {text-align:start}
+    #learn-candidate-publication .connector {display:block;width:100%;height:24px;align-self:center;color:var(--muted-foreground)}
+    #learn-candidate-publication .vertical {display:none}
+    #learn-candidate-publication [data-filled="true"] {background-color:color-mix(in srgb,var(--viz-series-1) 10%,var(--background))}
+    @media (max-width:545px) {
+      #learn-candidate-publication .records {grid-template-columns:minmax(0,1fr)}
+      #learn-candidate-publication .connector {width:54px;height:26px;justify-self:start}
+      #learn-candidate-publication .horizontal {display:none}
+      #learn-candidate-publication .vertical {display:block}
+    }
+  </style>
+  <div class="records">
+    <div>
+      <span class="record-name" id="learn-candidate-name">Candidate record</span>
+      <table class="table table-sm" aria-labelledby="learn-candidate-name">
+        <thead><tr><th scope="col">Symbol</th><th scope="col">Status</th></tr></thead>
+        <tbody><tr><td>DEMO</td><td data-candidate>PENDING</td></tr></tbody>
+      </table>
+    </div>
+    <svg class="connector" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4">
+      <g class="horizontal"><path d="M6 12H47 M40 7l7 5-7 5"/></g>
+      <g class="vertical"><path d="M27 2v21 M22 16l5 7 5-7"/></g>
+    </svg>
+    <div>
+      <span class="record-name" id="learn-signal-name">Published signal record</span>
+      <table class="table table-sm" aria-labelledby="learn-signal-name">
+        <thead><tr><th scope="col">Symbol</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          <tr data-empty><td colspan="2">No signal row</td></tr>
+          <tr data-signal hidden><td>DEMO</td><td>ACTIVE</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="viz-row" role="group" aria-label="Simulated administrator actions">
+    <button class="btn btn-primary" type="button" data-action="publish">Publish</button>
+    <button class="btn" type="button" data-action="approve">Approve</button>
+    <button class="btn btn-ghost" type="button" data-action="reset" disabled>Start over</button>
+  </div>
+  <output aria-live="polite">Ready for admin review.</output>
+</section>
+<script>
+(() => {
+  const root = document.getElementById('learn-candidate-publication');
+  const results = {
+    initial: ['PENDING', 'Ready for admin review.'],
+    premature: ['PENDING', '409 Conflict · The candidate needs approval before publication.'],
+    approved: ['APPROVED', '200 OK · Approval saved. The candidate is ready to publish.'],
+    approvedAgain: ['APPROVED', '200 OK · The API returned the already approved candidate.'],
+    published: ['PUBLISHED', '200 OK · The API saved the active signal and marked the candidate published.'],
+    publishedAgain: ['PUBLISHED', '409 Conflict · The candidate is already published. There is one signal row.'],
+    approvePublished: ['PUBLISHED', '409 Conflict · A published candidate cannot be approved again.']
+  };
+  const transitions = {
+    PENDING: {approve: 'approved', publish: 'premature'},
+    APPROVED: {approve: 'approvedAgain', publish: 'published'},
+    PUBLISHED: {approve: 'approvePublished', publish: 'publishedAgain'}
+  };
+  let status;
+  function show(result) {
+    if (!Object.hasOwn(results, result)) result = 'initial';
+    const [candidate, message] = results[result];
+    status = candidate;
+    const published = candidate === 'PUBLISHED';
+    const candidateCell = root.querySelector('[data-candidate]');
+    candidateCell.textContent = candidate;
+    candidateCell.dataset.filled = String(candidate !== 'PENDING');
+    root.querySelector('[data-empty]').hidden = published;
+    const signalRow = root.querySelector('[data-signal]');
+    signalRow.hidden = !published;
+    signalRow.dataset.filled = String(published);
+    root.querySelector('[data-action="reset"]').disabled = result === 'initial';
+    root.querySelector('output').textContent = message;
+  }
+  for (const button of root.querySelectorAll('[data-action]')) {
+    button.addEventListener('click', () => {
+      const action = button.dataset.action;
+      const result = action === 'reset' ? 'initial' : transitions[status][action];
+      show(result);
+      window.openai?.setWidgetState?.({modelContent:{publicationResult:result},privateContent:null})?.catch(() => {});
+    });
+  }
+  function restore(saved) {
+    show(saved?.modelContent?.publicationResult);
+  }
+  window.addEventListener('openai:set_globals', event => {
+    const saved = event.detail?.globals?.widgetState;
+    if (saved !== undefined) restore(saved);
+  });
+  restore(window.openai?.widgetState);
+})();
+</script>

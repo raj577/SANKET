@@ -1,0 +1,128 @@
+<section id="remember-scan" aria-label="Where to keep the status of scan demo">
+  <style>
+    #remember-scan { display:grid; gap:var(--font-size-base,14px); }
+    #remember-scan .scene { display:grid; grid-template-columns:1fr 32px 1fr 32px 1fr; align-items:start; }
+    #remember-scan .node { display:grid; min-width:0; justify-items:center; gap:.25em; text-align:center; }
+    #remember-scan .plate { display:block; color:var(--muted-foreground); width:100%; max-width:142px; height:78px; }
+    #remember-scan .wire { width:100%; height:78px; color:var(--muted-foreground); }
+    #remember-scan .caption { display:grid; gap:.25em; }
+    #remember-scan .scene [hidden] { display:none; }
+    #remember-scan .variables { fill:color-mix(in srgb,var(--viz-series-1) 22%,var(--background)); }
+    @media(max-width:540px) {
+      #remember-scan .scene { grid-template-columns:1fr; gap:.3em; }
+      #remember-scan .node { grid-template-columns:minmax(78px,30%) 1fr; align-items:center; justify-items:start; gap:1em; text-align:start; }
+      #remember-scan .plate { height:52px; }
+      #remember-scan .wire { display:none; }
+    }
+  </style>
+  <div class="viz-controls">
+    <label class="form-label">Where to store scan <code>demo</code>
+      <select class="form-select" data-design aria-describedby="remember-design-note">
+        <option value="page">Browser A’s page memory</option>
+        <option value="server">Server memory</option>
+        <option value="database">Database on disk</option>
+      </select>
+    </label>
+    <span class="text-small" id="remember-design-note">Changing designs starts a fresh experiment.</span>
+  </div>
+  <div class="scene">
+    <div class="node">
+      <svg class="plate" viewBox="0 0 142 78" aria-hidden="true">
+        <defs><g id="remember-browser" transform="matrix(1 .13 -.31 .74 31 4)" stroke="currentColor" stroke-linejoin="round"><path fill="var(--background)" d="M0 0h84v70H0z"/><path class="variables" d="M0 0h84v13H0z"/><path fill="none" d="M8 6h8m6 0h7M9 24h52M9 34h66M9 46h36v13H9z"/></g></defs>
+        <use href="#remember-browser"/>
+      </svg>
+      <div class="caption"><strong>Browser A · last view</strong><span data-a>No record</span></div>
+    </div>
+    <svg class="wire" aria-hidden="true"><line x1="0" y1="50%" x2="100%" y2="50%" stroke="currentColor"/></svg>
+    <div class="node">
+      <svg class="plate" viewBox="0 0 142 78" aria-hidden="true">
+        <g data-plate="page" transform="matrix(1 .14 -.3 .75 33 5)" stroke="currentColor"><path fill="var(--background)" d="M0 0h80v66H0z"/><path class="variables" d="M8 12h64v14H8z"/><path fill="none" d="M8 32h64v11H8z M8 49h64v11H8z"/></g>
+        <g data-plate="server" hidden stroke="currentColor" stroke-linejoin="round"><path fill="var(--background)" d="m24 21 17-12 74 11-17 13z M24 21l74 12v39L24 59z M98 33l17-13v39L98 72z"/><path class="variables" d="m32 33 59 9v8l-59-9z"/><path fill="none" d="m32 48 59 9m-12 2 12 2"/></g>
+        <g data-plate="database" hidden stroke="currentColor"><path fill="var(--background)" d="M32 16v46c0 14 79 14 79 0V16z"/><ellipse fill="var(--background)" cx="71.5" cy="16" rx="39.5" ry="10"/><path class="variables" d="M32 32c0 13 79 13 79 0v12c0 13-79 13-79 0z"/></g>
+      </svg>
+      <div class="caption"><strong data-owner>Page memory in A</strong><span data-store>No record</span></div>
+    </div>
+    <svg class="wire" aria-hidden="true"><line data-b-wire hidden x1="0" y1="50%" x2="100%" y2="50%" stroke="currentColor"/></svg>
+    <div class="node">
+      <svg class="plate" viewBox="0 0 142 78" aria-hidden="true"><use href="#remember-browser"/></svg>
+      <div class="caption"><strong>Browser B · last read</strong><span data-b>Unread</span></div>
+    </div>
+  </div>
+  <div class="viz-row">
+    <button class="btn btn-primary" type="button" data-action="start">Start scan in A</button>
+    <button class="btn" type="button" data-action="read">Read in B</button>
+    <button class="btn" type="button" data-action="reload">Reload A</button>
+    <button class="btn" type="button" data-action="restart">Restart server</button>
+  </div>
+  <output aria-live="polite">Scan demo has no record yet.</output>
+</section>
+<script>
+(() => {
+  const root = document.getElementById("remember-scan");
+  const find = selector => root.querySelector(selector);
+  const design = find("[data-design]");
+  const names = {page:"Page memory in A", server:"Server memory", database:"Database on disk"};
+  const initial = design => ({design, stored:false, a:false, b:null, message:"Scan demo has no record yet."});
+  let state = initial("page");
+  const label = value => value ? "PENDING" : "No record";
+  function draw() {
+    design.value = state.design;
+    find("[data-owner]").textContent = names[state.design];
+    find("[data-store]").textContent = label(state.stored);
+    find("[data-a]").textContent = label(state.a);
+    find("[data-b]").textContent = state.b === null ? "Unread" : label(state.b);
+    for (const plate of root.querySelectorAll("[data-plate]")) {
+      plate.toggleAttribute("hidden", plate.dataset.plate !== state.design);
+    }
+    find("[data-b-wire]").toggleAttribute("hidden", state.design === "page");
+    find("output").textContent = state.message;
+  }
+  function save() {
+    draw();
+    window.openai?.setWidgetState?.({modelContent:{...state},privateContent:null})?.catch(() => {});
+  }
+  function restore(snapshot) {
+    const entry = snapshot?.modelContent;
+    state = initial("page");
+    if (entry && Object.hasOwn(names,entry.design)) {
+      state = initial(entry.design);
+      state.stored = entry.stored === true;
+      state.a = entry.a === true;
+      state.b = typeof entry.b === "boolean" ? entry.b : null;
+      if (typeof entry.message === "string") state.message = entry.message.slice(0,150);
+    }
+    draw();
+  }
+  function act(action) {
+    switch (action) {
+      case "start":
+        state.stored = true;
+        state.a = true;
+        state.message = "A saved PENDING for scan demo.";
+        break;
+      case "read":
+        state.b = state.design !== "page" && state.stored;
+        state.message = state.design === "page" ? "B checked its own page memory and found no record." : "B asked the server for demo and received " + label(state.b) + ".";
+        break;
+      case "reload":
+        if (state.design === "page") state.stored = false;
+        state.a = state.stored;
+        state.message = state.design === "page" ? "A reloaded with fresh page memory." : "A reloaded and requested scan demo again.";
+        break;
+      case "restart":
+        if (state.design === "server") state.stored = false;
+        state.message = {page:"The server restarted. A’s page stayed open.", server:"The server restarted with empty memory. The browsers still show their last views.", database:"The server restarted. The database kept its records."}[state.design];
+        break;
+    }
+    save();
+  }
+  design.addEventListener("change", () => { state = initial(design.value); save(); });
+  for (const button of root.querySelectorAll("[data-action]")) {
+    button.addEventListener("click", () => act(button.dataset.action));
+  }
+  restore(window.openai?.widgetState);
+  window.addEventListener("openai:set_globals", event => {
+    if (event.detail?.globals && "widgetState" in event.detail.globals) restore(event.detail.globals.widgetState);
+  });
+})();
+</script>

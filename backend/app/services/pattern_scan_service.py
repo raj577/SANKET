@@ -46,7 +46,7 @@ from app.scanner.patterns.models import (
     OUTCOME_SCANNING,
     OUTCOME_SKIPPED,
 )
-from app.services import audit_service, scan_service
+from app.services import audit_service, notification_service, scan_service
 
 logger = logging.getLogger("sensibull.patterns.service")
 
@@ -498,6 +498,7 @@ def run_scan_job(
             entries, total=total, processed=total
         )
         scan.scanner_config = config_payload
+        notification_service.queue_scan_result(session, scan)
         session.commit()
         logger.info(
             "pattern_scan_complete",
@@ -554,6 +555,7 @@ def run_scan_job(
             if progress_payload is not None:
                 config_payload["progress"] = progress_payload
             scan.scanner_config = config_payload
+            notification_service.queue_scan_result(session, scan)
             session.commit()
         except Exception:  # noqa: BLE001
             logger.exception("pattern_scan_failure_persist_failed")

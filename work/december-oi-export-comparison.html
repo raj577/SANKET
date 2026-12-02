@@ -1,0 +1,132 @@
+<section id="december-oi-export-comparison">
+  <h2>December 2 ranked movers</h2>
+  <p class="text-small text-muted">December 2, 16:34 OI export · OI measurement window unverified · December 2 change vs. previous close</p>
+  <div class="viz-controls">
+    <label class="form-label">Ranked list
+      <select class="form-select" data-field="side"><option value="LONG">Gainers</option><option value="SHORT">Losers</option></select>
+    </label>
+    <label class="form-label">Signal
+      <select class="form-select" data-field="method">
+        <option value="current">Current backend</option>
+        <option value="targeted">One gate relaxed · pre-grade</option>
+        <option value="atm">ATM OI balance</option>
+        <option value="near">Near-ATM OI balance</option>
+        <option value="popup">Extension popup</option>
+      </select>
+    </label>
+  </div>
+  <p data-field="summary" class="tabular-nums" aria-live="polite"></p>
+  <ul data-field="chart" class="text-small" aria-label="Ranked stocks with reported price changes and signal matches"></ul>
+  <p class="text-small text-muted">✓ Matches list · × Opposite · ○ No signal · — OI missing</p>
+  <div class="viz-controls">
+    <label class="form-label">Inspect symbol <select class="form-select" data-field="symbol"></select></label>
+  </div>
+  <p data-field="detail" aria-live="polite"></p>
+  <p data-field="rules" class="text-small"></p>
+</section>
+<style>
+  #december-oi-export-comparison > * + * { margin-top: calc(var(--font-size-base, 16px) * .5); }
+  #december-oi-export-comparison ul { list-style: none; padding: 0; margin-bottom: 0; }
+  #december-oi-export-comparison li { display: grid; grid-template-columns: 7.5em 1fr 6ch 1.3em; align-items: center; gap: .5em; min-height: 1.55em; }
+  #december-oi-export-comparison .movers-value, #december-oi-export-comparison .movers-status { text-align: right; }
+  #december-oi-export-comparison .movers-track { display: flex; align-items: center; height: .65em; background: var(--muted); }
+  #december-oi-export-comparison .movers-down { justify-content: flex-end; }
+  #december-oi-export-comparison .movers-bar { height: 100%; background: var(--viz-series-1); transition: width .2s ease; }
+  #december-oi-export-comparison .movers-down .movers-bar { background: var(--viz-series-2); }
+  #december-oi-export-comparison .movers-selected { font-weight: 500; text-decoration: underline; }
+  @media (prefers-reduced-motion: reduce) {
+    #december-oi-export-comparison .movers-bar { transition: none; }
+  }
+</style>
+<script id="december-oi-export-comparison-data" type="application/json">{"LONG":[{"symbol":"FORCEMOT","change":5.32,"oi":{"current":null,"targeted":null,"atm":"LONG","near":"LONG","balance":55.3,"popup":"SHORT","put":4700,"call":4050,"gates":2,"confirmations":3,"failed":[["OTM1 call",4875],["ATM call",4050]]}},{"symbol":"TRENT","change":3.28,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-8.2,"popup":"SHORT","put":80100,"call":122400,"gates":2,"confirmations":3,"failed":[["OTM1 call",135900],["ATM call",122400]]}},{"symbol":"APARINDS","change":3.09,"oi":null},{"symbol":"DIVISLAB","change":2.44,"oi":{"current":null,"targeted":null,"atm":"LONG","near":"LONG","balance":44.1,"popup":"SHORT","put":34700,"call":19000,"gates":2,"confirmations":3,"failed":[["OTM1 call",8200],["ATM call",19000]]}},{"symbol":"CUB","change":2.41,"oi":null},{"symbol":"ASHOKLEY","change":2.19,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"LONG","balance":5.4,"popup":"SHORT","put":-415000,"call":80000,"gates":0,"confirmations":3,"failed":[["ATM put",-415000],["ITM1 put",-155000],["OTM1 call",90000],["ATM call",80000]]}},{"symbol":"APLAPOLLO","change":2.16,"oi":{"current":null,"targeted":null,"atm":"LONG","near":"LONG","balance":71.0,"popup":"LONG","put":-350,"call":-4900,"gates":2,"confirmations":2,"failed":[["ATM put",-350],["ITM1 put",0]]}},{"symbol":"NAVINFLUOR","change":2.13,"oi":null},{"symbol":"ADANIPORTS","change":2.0,"oi":{"current":null,"targeted":null,"atm":"LONG","near":"SHORT","balance":-4.9,"popup":"SHORT","put":91200,"call":46550,"gates":2,"confirmations":4,"failed":[["OTM1 call",148200],["ATM call",46550]]}},{"symbol":"LAURUSLABS","change":1.69,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-9.0,"popup":"SHORT","put":19125,"call":38250,"gates":2,"confirmations":3,"failed":[["OTM1 call",144075],["ATM call",38250]]}},{"symbol":"UJJIVANSFB","change":1.3,"oi":null},{"symbol":"KALYANKJIL","change":1.14,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-25.6,"popup":"LONG","put":248400,"call":459000,"gates":2,"confirmations":4,"failed":[["OTM1 call",233550],["ATM call",459000]]}},{"symbol":"ABB","change":1.09,"oi":{"current":null,"targeted":"LONG","atm":"LONG","near":"SHORT","balance":-33.9,"popup":"LONG","put":16625,"call":-13125,"gates":3,"confirmations":4,"failed":[["OTM1 call",138125]]}},{"symbol":"ADANIENSOL","change":1.06,"oi":{"current":"SHORT","targeted":"SHORT","atm":"SHORT","near":"SHORT","balance":-55.8,"popup":"LONG","put":-7425,"call":41175,"gates":0,"confirmations":1,"failed":[["ATM put",-7425],["ITM1 put",0],["OTM1 call",26325],["ATM call",41175]]}},{"symbol":"SBICARD","change":0.9,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-90.0,"popup":"SHORT","put":-5600,"call":0,"gates":1,"confirmations":2,"failed":[["ATM put",-5600],["ITM1 put",-3200],["OTM1 call",137600]]}},{"symbol":"ENRIN","change":0.89,"oi":null},{"symbol":"HINDALCO","change":0.85,"oi":{"current":null,"targeted":"LONG","atm":"LONG","near":"SHORT","balance":-57.4,"popup":"SHORT","put":1400,"call":-3500,"gates":3,"confirmations":2,"failed":[["OTM1 call",267400]]}},{"symbol":"TVSMOTOR","change":0.8,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"LONG","balance":31.3,"popup":"SHORT","put":1575,"call":21875,"gates":2,"confirmations":2,"failed":[["ITM1 put",-11550],["ATM call",21875]]}},{"symbol":"MAXHEALTH","change":0.7,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-40.9,"popup":"NEUTRAL","put":-4200,"call":36750,"gates":1,"confirmations":4,"failed":[["ATM put",-4200],["OTM1 call",16800],["ATM call",36750]]}},{"symbol":"HAL","change":0.65,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-16.6,"popup":"SHORT","put":12900,"call":16050,"gates":2,"confirmations":5,"failed":[["OTM1 call",208800],["ATM call",16050]]}}],"SHORT":[{"symbol":"PAYTM","change":-4.54,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-84.1,"popup":"NEUTRAL","put":77575,"call":167475,"gates":2,"confirmations":4,"failed":[["OTM1 put",1450],["ATM put",77575]]}},{"symbol":"GODFRYPHLP","change":-4.51,"oi":{"current":null,"targeted":null,"atm":"LONG","near":"LONG","balance":26.6,"popup":"LONG","put":42900,"call":3025,"gates":2,"confirmations":1,"failed":[["OTM1 put",30800],["ATM put",42900]]}},{"symbol":"VMM","change":-4.12,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-41.6,"popup":"NEUTRAL","put":4850,"call":106700,"gates":2,"confirmations":3,"failed":[["OTM1 put",4850],["ATM put",4850]]}},{"symbol":"BPCL","change":-3.9,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-70.5,"popup":"NEUTRAL","put":116525,"call":584600,"gates":2,"confirmations":2,"failed":[["OTM1 put",3950],["ATM put",116525]]}},{"symbol":"TCS","change":-3.87,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-44.1,"popup":"LONG","put":18225,"call":44550,"gates":2,"confirmations":3,"failed":[["OTM1 put",52425],["ATM put",18225]]}},{"symbol":"HINDPETRO","change":-3.4,"oi":{"current":null,"targeted":null,"atm":"LONG","near":"SHORT","balance":-13.6,"popup":"NEUTRAL","put":214650,"call":97200,"gates":1,"confirmations":2,"failed":[["ITM1 call",-2025],["OTM1 put",162000],["ATM put",214650]]}},{"symbol":"INDIGO","change":-3.35,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-17.2,"popup":"NEUTRAL","put":15450,"call":22500,"gates":2,"confirmations":5,"failed":[["OTM1 put",4650],["ATM put",15450]]}},{"symbol":"LTM","change":-3.29,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-79.0,"popup":"SHORT","put":-2400,"call":4500,"gates":3,"confirmations":2,"failed":[["OTM1 put",3150]]}},{"symbol":"NAM-INDIA","change":-3.08,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-84.4,"popup":"SHORT","put":-25000,"call":15625,"gates":2,"confirmations":3,"failed":[["ITM1 call",0],["OTM1 put",11875]]}},{"symbol":"NHPC","change":-3.07,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-58.8,"popup":"NEUTRAL","put":139000,"call":354450,"gates":2,"confirmations":2,"failed":[["OTM1 put",132050],["ATM put",139000]]}},{"symbol":"SAGILITY","change":-3.03,"oi":null},{"symbol":"GODREJPROP","change":-2.91,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-95.7,"popup":"NEUTRAL","put":-325,"call":11050,"gates":3,"confirmations":3,"failed":[["ITM1 call",0]]}},{"symbol":"RVNL","change":-2.86,"oi":{"current":null,"targeted":"SHORT","atm":"SHORT","near":"SHORT","balance":-79.8,"popup":"SHORT","put":34650,"call":275275,"gates":3,"confirmations":4,"failed":[["ATM put",34650]]}},{"symbol":"CONCOR","change":-2.82,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"LONG","balance":6.2,"popup":"NEUTRAL","put":18750,"call":65000,"gates":2,"confirmations":3,"failed":[["OTM1 put",941250],["ATM put",18750]]}},{"symbol":"PIIND","change":-2.82,"oi":{"current":null,"targeted":null,"atm":"LONG","near":"SHORT","balance":-62.5,"popup":"LONG","put":7000,"call":4900,"gates":2,"confirmations":1,"failed":[["ITM1 call",-175],["ATM put",7000]]}},{"symbol":"GVT&D","change":-2.81,"oi":{"current":null,"targeted":null,"atm":"LONG","near":"SHORT","balance":-2.6,"popup":"LONG","put":6125,"call":-5375,"gates":1,"confirmations":1,"failed":[["ATM call",-5375],["OTM1 put",2625],["ATM put",6125]]}},{"symbol":"HCLTECH","change":-2.8,"oi":{"current":null,"targeted":"SHORT","atm":"LONG","near":"SHORT","balance":-33.8,"popup":"LONG","put":167200,"call":138400,"gates":3,"confirmations":3,"failed":[["ATM put",167200]]}},{"symbol":"BRITANNIA","change":-2.75,"oi":{"current":null,"targeted":null,"atm":"LONG","near":"SHORT","balance":-11.6,"popup":"LONG","put":11125,"call":6625,"gates":2,"confirmations":2,"failed":[["OTM1 put",7125],["ATM put",11125]]}},{"symbol":"SUZLON","change":-2.73,"oi":{"current":null,"targeted":null,"atm":"SHORT","near":"SHORT","balance":-80.0,"popup":"SHORT","put":533400,"call":7467600,"gates":2,"confirmations":4,"failed":[["OTM1 put",622300],["ATM put",533400]]}},{"symbol":"BSE","change":-2.7,"oi":{"current":null,"targeted":"SHORT","atm":"SHORT","near":"SHORT","balance":-54.9,"popup":"LONG","put":1600,"call":46600,"gates":3,"confirmations":2,"failed":[["ATM put",1600]]}}],"maxChange":5.32}</script>
+<script>
+(() => {
+  const root = document.getElementById("december-oi-export-comparison");
+  const field = name => root.querySelector('[data-field="' + name + '"]');
+  const data = JSON.parse(document.getElementById("december-oi-export-comparison-data").textContent);
+  const side = field("side"), method = field("method"), symbol = field("symbol"), chart = field("chart");
+  const methods = ["current", "targeted", "atm", "near", "popup"];
+  const fmt = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
+  const pct = value => (value > 0 ? "+" : "") + value.toFixed(2) + "%";
+  const missing = { glyph: "—", label: "OI missing" };
+  const statuses = {
+    match: { glyph: "✓", label: "Matches ranked list" },
+    opposite: { glyph: "×", label: "Opposite direction" },
+    none: { glyph: "○", label: "No signal" },
+    missing
+  };
+
+  function verdict(row) {
+    if (!row.oi) return "missing";
+    const signal = row.oi[method.value];
+    if (signal === side.value) return "match";
+    return signal === "LONG" || signal === "SHORT" ? "opposite" : "none";
+  }
+
+  function render() {
+    const rows = data[side.value];
+    const totals = { match: 0, opposite: 0, none: 0, missing: 0 };
+    chart.replaceChildren();
+    rows.forEach(row => {
+      const result = verdict(row);
+      const status = statuses[result];
+      totals[result]++;
+      const item = document.createElement("li");
+      item.innerHTML = '<span></span><span class="movers-track" aria-hidden="true"><span class="movers-bar"></span></span><span class="movers-value tabular-nums"></span><span class="movers-status"></span>';
+      const [name, track, value, mark] = item.children;
+      name.textContent = row.symbol;
+      if (row.symbol === symbol.value) name.className = "movers-selected";
+      if (row.change < 0) track.classList.add("movers-down");
+      track.firstElementChild.style.width = (Math.abs(row.change) / data.maxChange * 100) + "%";
+      value.textContent = pct(row.change);
+      mark.textContent = status.glyph;
+      mark.setAttribute("aria-label", status.label);
+      mark.setAttribute("data-tooltip", status.label);
+      chart.append(item);
+    });
+
+    field("summary").textContent = totals.match + " match · " + totals.opposite + " opposite · " + totals.none + " no signal · " + totals.missing + " OI missing";
+    const row = rows.find(entry => entry.symbol === symbol.value);
+    const detail = field("detail"), rules = field("rules");
+    const prefix = row.symbol + " " + pct(row.change) + " · ";
+    if (!row.oi) {
+      detail.textContent = prefix + "No OI row";
+      rules.textContent = "";
+      return;
+    }
+    const oi = row.oi;
+    const verdictText = statuses[verdict(row)].label;
+    detail.textContent = prefix + verdictText + " · ATM put " + fmt.format(oi.put) + " · ATM call " + fmt.format(oi.call)
+      + (oi.balance === null ? "" : " · Near-ATM balance " + fmt.format(oi.balance) + "%");
+    rules.textContent = (side.value === "LONG" ? "LONG" : "SHORT") + " rules " + oi.gates + "/4 · Confirmations " + oi.confirmations + "/5"
+      + (oi.failed.length ? " · Failed " + oi.failed.map(([name, value]) => name + " " + fmt.format(value)).join(", ") : "");
+  }
+
+  function chooseSymbol(name) {
+    const rows = data[side.value];
+    symbol.replaceChildren(...rows.map(row => new Option(row.symbol, row.symbol)));
+    const fallback = side.value === "LONG" ? "ADANIENSOL" : "LTM";
+    symbol.value = rows.some(row => row.symbol === name) ? name : fallback;
+  }
+
+  function restore(saved = {}) {
+    side.value = saved.side === "SHORT" ? "SHORT" : "LONG";
+    method.value = methods.includes(saved.method) ? saved.method : "current";
+    chooseSymbol(saved.symbol);
+    render();
+  }
+
+  function save() {
+    const modelContent = { side: side.value, method: method.value, symbol: symbol.value };
+    window.openai?.setWidgetState?.({ modelContent }).catch(() => {});
+  }
+  side.addEventListener("change", () => { chooseSymbol(); render(); save(); });
+  method.addEventListener("change", () => { render(); save(); });
+  symbol.addEventListener("change", () => { render(); save(); });
+  window.addEventListener("openai:set_globals", event => {
+    const saved = event.detail?.globals?.widgetState;
+    if (saved) restore(saved.modelContent ?? saved);
+  });
+  restore(window.openai?.widgetState?.modelContent ?? window.openai?.widgetState ?? {});
+})();
+</script>

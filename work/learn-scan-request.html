@@ -1,0 +1,103 @@
+<div id="learn-scan-request" role="group" aria-label="Build a collector request and inspect a new scan">
+  <style>
+    #learn-scan-request { display:grid; gap:var(--font-size-base); }
+    #learn-scan-request .journey { display:grid; grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr) 30px minmax(0,1fr); align-items:start; }
+    #learn-scan-request figure { margin:0; display:grid; gap:calc(var(--font-size-base)*.25); }
+    #learn-scan-request .drawing { width:100%; height:77px; color:var(--muted-foreground); }
+    #learn-scan-request .surface { fill:var(--background); }
+    #learn-scan-request .ink { fill:color-mix(in srgb,var(--viz-series-1) 24%,var(--background)); }
+    #learn-scan-request figcaption { display:grid; text-align:center; overflow-wrap:anywhere; gap:calc(var(--font-size-base)*.25); }
+    #learn-scan-request .arrow { width:100%; height:21px; margin-top:28px; fill:none; stroke:var(--muted-foreground); }
+    #learn-scan-request .down { display:none; }
+    #learn-scan-request .choices { display:flex; flex-wrap:wrap; align-items:center; gap:var(--font-size-base); }
+    @media(max-width:510px) {
+      #learn-scan-request .journey { grid-template-columns:1fr; }
+      #learn-scan-request figure { grid-template-columns:100px 1fr; align-items:center; gap:var(--font-size-base); }
+      #learn-scan-request .drawing { height:58px; }
+      #learn-scan-request figcaption { text-align:start; }
+      #learn-scan-request .arrow { width:100px; height:19px; margin:0; }
+      #learn-scan-request .down { display:block; }
+      #learn-scan-request .across { display:none; }
+    }
+  </style>
+  <code>POST /api/v1/collector/scans</code>
+  <div class="journey">
+    <figure>
+      <svg viewBox="0 0 136 81" class="drawing" aria-hidden="true"><g transform="matrix(1 .14 -.32 .78 33 4)" stroke="currentColor" stroke-linejoin="round">
+        <path class="surface" d="M0 3h86v66H0z"/><path class="ink" d="M0 3h86v12H0z"/><path fill="none" d="M8 25h32m-32 9h53M8 46h70v14H8z"/>
+      </g></svg>
+      <figcaption><strong>Extension</strong><code id="lsr-json">{"total_symbols":3}</code></figcaption>
+    </figure>
+    <svg class="arrow" aria-hidden="true"><defs><marker id="lsr-head" orient="auto" markerWidth="8" markerHeight="8" refX="7" refY="4"><path d="m1 1 6 3-6 3"/></marker></defs><line class="across" x1="0" y1="50%" x2="95%" y2="50%" marker-end="url(#lsr-head)"/><line class="down" x1="50%" y1="0" x2="50%" y2="18" marker-end="url(#lsr-head)"/></svg>
+    <figure>
+      <svg viewBox="0 0 136 81" class="drawing" aria-hidden="true"><g stroke="currentColor" stroke-linejoin="round">
+        <path class="surface" d="m25 22 19-12 66 10-18 13z M25 22l67 11v41L25 63z M92 33l18-13v40L92 74z"/><path id="lsr-tray" class="surface" d="m32 34 52 8v9l-52-8z"/><path fill="none" d="m32 50 52 8m-13 4 13 2"/>
+      </g></svg>
+      <figcaption><strong>Python API</strong><span id="lsr-status">Waiting for a request</span></figcaption>
+    </figure>
+    <svg class="arrow" aria-hidden="true"><line class="across" x1="0" y1="50%" x2="95%" y2="50%" marker-end="url(#lsr-head)"/><line class="down" x1="50%" y1="0" x2="50%" y2="18" marker-end="url(#lsr-head)"/></svg>
+    <figure>
+      <svg viewBox="0 0 136 81" class="drawing" aria-hidden="true"><g stroke="currentColor" stroke-linejoin="round">
+        <path class="surface" d="M29 19v42c0 16 78 16 78 0V19z"/><ellipse class="surface" cx="68" cy="19" rx="39" ry="11"/><path id="lsr-row" class="surface" d="M29 35c0 14 78 14 78 0v13c0 14-78 14-78 0z"/>
+      </g></svg>
+      <figcaption><strong>Scan records</strong><span id="lsr-record">0 rows</span></figcaption>
+    </figure>
+  </div>
+  <div class="choices">
+    <label class="form-label">Symbols to scan
+      <select class="form-select" id="lsr-count"><option value="-1">−1</option><option value="0">0</option><option value="3" selected>3</option></select>
+    </label>
+    <label class="form-check"><input class="form-check-input" type="checkbox" id="lsr-token" checked><span class="form-check-label">Include collector token</span></label>
+    <button type="button" class="btn btn-primary" id="lsr-send">Send request</button>
+  </div>
+  <output aria-live="polite" id="lsr-result">Each attempt starts with an empty practice database.</output>
+</div>
+<script>
+(() => {
+  const root = document.getElementById("learn-scan-request");
+  const find = id => root.querySelector("#lsr-" + id);
+  const token = find("token");
+  const count = find("count");
+  function draw(sent) {
+    const number = Number(count.value);
+    const accepted = sent && token.checked && number >= 0;
+    find("json").textContent = JSON.stringify({total_symbols:number});
+    let status = "Waiting for a request";
+    let reason = "Each attempt starts with an empty practice database.";
+    if (sent) {
+      if (!token.checked) {
+        status = "401 Unauthorized";
+        reason = "The server needs a collector token to identify the sender.";
+      } else if (number < 0) {
+        status = "422 Validation error";
+        reason = "The collector is recognized, but the symbol count must be zero or greater.";
+      } else {
+        status = "200 OK";
+        reason = "The server created a scan ID and saved the requested symbol count.";
+      }
+    }
+    find("status").textContent = status;
+    find("record").textContent = accepted ? "1 row · PENDING" : "0 rows";
+    find("result").textContent = reason;
+    find("tray").setAttribute("class", sent ? "ink" : "surface");
+    find("row").setAttribute("class", accepted ? "ink" : "surface");
+  }
+  function update(sent) {
+    draw(sent);
+    window.openai?.setWidgetState?.({modelContent:{count:count.value, token:token.checked, sent}, privateContent:null})?.catch(() => {});
+  }
+  function restore(snapshot) {
+    const state = snapshot?.modelContent;
+    count.value = ["-1","0","3"].includes(state?.count) ? state.count : "3";
+    token.checked = state?.token !== false;
+    draw(state?.sent === true);
+  }
+  count.addEventListener("change", () => update(false));
+  token.addEventListener("change", () => update(false));
+  find("send").addEventListener("click", () => update(true));
+  restore(window.openai?.widgetState);
+  window.addEventListener("openai:set_globals", event => {
+    if (event.detail?.globals && "widgetState" in event.detail.globals) restore(event.detail.globals.widgetState);
+  });
+})();
+</script>

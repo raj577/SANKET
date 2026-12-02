@@ -164,6 +164,7 @@ def publish_signal(
         },
         user=user,
     )
+    notification_service.queue_published_signal(db, signal.id, signal.symbol)
     db.commit()
     db.refresh(signal)
     notification_service.notify_signal_published(signal.id, signal.symbol)
@@ -276,6 +277,8 @@ def close_signal(
         details={"symbol": signal.symbol, "outcome": signal.status, "reason": reason},
         user=user,
     )
+    if signal.status == SignalStatus.TARGET_HIT.value:
+        notification_service.queue_target_hit(db, signal.id, signal.symbol)
     db.commit()
     db.refresh(signal)
     notification_service.notify_signal_event(signal.id, signal.status, signal.symbol)

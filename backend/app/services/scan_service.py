@@ -22,7 +22,7 @@ from app.scanner.near_miss import scan_near_misses
 from app.scanner.scoring import DEFAULT_CONFIG, ScannerConfig
 from app.services import settings_service
 from app.services.csv_storage import ArchivedCsvNotFound, get_storage
-from app.services.notification_service import notify_scan_failed
+from app.services.notification_service import notify_scan_failed, queue_scan_result
 
 logger = get_logger(__name__)
 
@@ -238,6 +238,7 @@ def handle_csv_upload(
         scan.status = ScanStatus.FAILED.value
         scan.error_message = f"CSV storage failed: {exc.message}"
         scan.completed_at = utcnow()
+        queue_scan_result(db, scan)
         db.commit()
         notify_scan_failed(scan.id, scan.error_message)
         raise
@@ -259,6 +260,7 @@ def handle_csv_upload(
         scan.error_message = (
             "Scanner disabled in settings; CSV archived without candidate extraction."
         )
+        queue_scan_result(db, scan)
         db.commit()
         db.refresh(scan)
         return scan
@@ -289,6 +291,7 @@ def handle_csv_upload(
                 db.add(_build_experimental_watchlist(scan.id, frame, config, candidate_symbols))
         except Exception:  # noqa: BLE001 - experimental results can be rebuilt from the archive
             logger.exception("experimental_watchlist_save_failed", extra={"scan_id": str(scan.id)})
+        queue_scan_result(db, scan)
         db.commit()
         db.refresh(scan)
         return scan
@@ -299,6 +302,7 @@ def handle_csv_upload(
         scan.status = ScanStatus.FAILED.value
         scan.error_message = f"Scanner failed: {exc}"
         scan.completed_at = utcnow()
+        queue_scan_result(db, scan)
         db.commit()
         logger.exception("scan_processing_failed", extra={"scan_id": str(scan.id)})
         notify_scan_failed(scan.id, scan.error_message)
@@ -324,6 +328,7 @@ def complete_scan(
         scan.status = ScanStatus.FAILED.value
         scan.error_message = error_message or scan.error_message or "Collector reported failure"
         scan.completed_at = utcnow()
+        queue_scan_result(db, scan)
         db.commit()
         db.refresh(scan)
         return scan
@@ -338,6 +343,7 @@ def complete_scan(
     if error_message:
         scan.error_message = error_message
     scan.completed_at = scan.completed_at or utcnow()
+    queue_scan_result(db, scan)
     db.commit()
     db.refresh(scan)
     return scan

@@ -161,6 +161,11 @@ class Settings(BaseSettings):
     # --- WebSocket --------------------------------------------------------
     ws_publish_interval_seconds: int = 5
 
+    # --- Mobile push ------------------------------------------------------
+    # Empty disables push delivery. Firebase uses Application Default Credentials.
+    firebase_project_id: str | None = None
+    firebase_credentials_file: str | None = None
+
     @field_validator("storage_backend")
     @classmethod
     def _known_backend(cls, value: str) -> str:

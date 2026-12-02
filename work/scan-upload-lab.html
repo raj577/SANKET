@@ -1,0 +1,98 @@
+<div id="scan-upload-lab" role="group" aria-label="Simulate sequential CSV uploads for one existing scan">
+  <style>
+    #scan-upload-lab { display:grid; gap:var(--font-size-base); color:var(--foreground); }
+    #scan-upload-lab .route { display:grid; grid-template-columns:1fr 42px 1fr 42px 1fr; align-items:center; }
+    #scan-upload-lab figure { margin:0; min-width:0; }
+    #scan-upload-lab .object { display:block; width:100%; height:85px; color:var(--muted-foreground); }
+    #scan-upload-lab .marked { fill:color-mix(in srgb,var(--viz-series-1) 25%,var(--background)); }
+    #scan-upload-lab .plain { fill:var(--background); }
+    #scan-upload-lab figcaption { display:grid; text-align:center; }
+    #scan-upload-lab .link { width:100%; height:20px; align-self:start; margin-top:34px; color:var(--muted-foreground); }
+    #scan-upload-lab .down { display:none; }
+    @media(max-width:520px) {
+      #scan-upload-lab .route { grid-template-columns:1fr; }
+      #scan-upload-lab figure { display:grid; grid-template-columns:118px 1fr; align-items:center; gap:12px; }
+      #scan-upload-lab figcaption { text-align:start; }
+      #scan-upload-lab .object { height:62px; }
+      #scan-upload-lab .link { width:118px; height:20px; margin:0; }
+      #scan-upload-lab .across { display:none; }
+      #scan-upload-lab .down { display:block; }
+    }
+  </style>
+  <div class="route">
+    <figure>
+      <svg class="object" viewBox="0 0 146 84" aria-hidden="true">
+        <g transform="matrix(1 .13 -.32 .76 38 8)" stroke="currentColor" stroke-linejoin="round">
+          <path class="plain" d="M0 0h80l13 13v65H0z M80 0v13h13"/>
+          <path class="marked" d="M9 22h74v10H9z"/>
+          <path fill="none" d="M9 22h74v44H9z M9 32h74 M9 43h74 M9 55h74 M33 22v44 M56 22v44"/>
+        </g>
+      </svg>
+      <figcaption><strong>Collector</strong><span data-part="file">213 sample rows</span></figcaption>
+    </figure>
+    <svg class="link" aria-hidden="true" fill="none" stroke="currentColor"><defs><marker id="scan-lab-arrow" orient="auto" refX="7" refY="4" markerWidth="8" markerHeight="8"><path d="m1 1 6 3-6 3"/></marker></defs><line class="across" x1="2%" x2="98%" y1="50%" y2="50%" marker-end="url(#scan-lab-arrow)"/><line class="down" x1="50%" x2="50%" y1="1" y2="18" marker-end="url(#scan-lab-arrow)"/></svg>
+    <figure>
+      <svg class="object" viewBox="0 0 146 84" aria-hidden="true">
+        <g stroke="currentColor" stroke-linejoin="round">
+          <path class="plain" d="m29 26 19-13 75 10-19 15z M29 26l75 12v39L29 65z M104 38l19-15v38l-19 16z"/>
+          <path fill="none" d="m37 41 58 9v15l-58-9z"/>
+          <path data-mark="archive" class="plain" d="m53 47 24 3.8v6l-24-3.8z"/>
+        </g>
+      </svg>
+      <figcaption><strong>CSV archive</strong><span data-part="archive">Empty</span></figcaption>
+    </figure>
+    <svg class="link" aria-hidden="true" fill="none" stroke="currentColor"><line class="across" x1="2%" x2="98%" y1="50%" y2="50%" marker-end="url(#scan-lab-arrow)"/><line class="down" x1="50%" x2="50%" y1="1" y2="18" marker-end="url(#scan-lab-arrow)"/></svg>
+    <figure>
+      <svg class="object" viewBox="0 0 146 84" aria-hidden="true">
+        <g stroke="currentColor" stroke-linejoin="round">
+          <path data-mark="database" class="plain" d="M29 18v46c0 16 87 16 87 0V18z"/>
+          <ellipse class="plain" cx="72.5" cy="18" rx="43.5" ry="11"/>
+          <path fill="none" d="M29 34c0 15 87 15 87 0 M29 49c0 15 87 15 87 0"/>
+        </g>
+      </svg>
+      <figcaption><strong>Database</strong><span data-part="count">0 candidates</span></figcaption>
+    </figure>
+  </div>
+  <div class="viz-row">
+    <button type="button" class="btn btn-primary" data-action="upload">Upload sample</button>
+    <button type="button" class="btn" data-action="same" disabled>Retry same file</button>
+    <button type="button" class="btn" data-action="changed" disabled>Retry with an extra newline</button>
+    <button type="button" class="btn btn-ghost" data-action="reset" disabled>Start over</button>
+  </div>
+  <output aria-live="polite">A scan ID exists. The collector is ready to upload.</output>
+</div>
+<script>
+(() => {
+  const root = document.getElementById("scan-upload-lab");
+  const messages = {
+    reset: "A scan ID exists. The collector is ready to upload.",
+    upload: "200 OK · File archived. The scanner found 8 long and 7 short candidates.",
+    same: "200 OK · The fingerprint matches. The API returns the existing scan.",
+    changed: "409 Conflict · The extra newline changes the fingerprint. The API keeps the first upload."
+  };
+  function display(action) {
+    if (!Object.hasOwn(messages, action)) action = "reset";
+    const saved = action !== "reset";
+    root.querySelector('[data-part="file"]').textContent = action === "changed" ? "Sample + newline" : "213 sample rows";
+    root.querySelector('[data-part="archive"]').textContent = saved ? "1 original file" : "Empty";
+    root.querySelector('[data-part="count"]').textContent = saved ? "15 candidates" : "0 candidates";
+    for (const surface of root.querySelectorAll("[data-mark]")) surface.setAttribute("class", saved ? "marked" : "plain");
+    for (const button of root.querySelectorAll("[data-action]")) {
+      button.disabled = button.dataset.action === "upload" ? saved : !saved;
+    }
+    root.querySelector("output").textContent = messages[action];
+  }
+  for (const button of root.querySelectorAll("[data-action]")) {
+    button.addEventListener("click", () => {
+      const action = button.dataset.action;
+      display(action);
+      window.openai?.setWidgetState?.({modelContent:{action}, privateContent:null})?.catch(() => {});
+    });
+  }
+  display(window.openai?.widgetState?.modelContent?.action);
+  window.addEventListener("openai:set_globals", event => {
+    const state = event.detail?.globals?.widgetState;
+    if (state !== undefined) display(state?.modelContent?.action);
+  });
+})();
+</script>
