@@ -11,9 +11,9 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.market_data.pick_reference import reference_for
 from app.schemas.scan import CandidateHistoryOut, CandidateStockContextOut
+from app.services.groq_client import request_completion
 from app.services.stock_sector_service import lookup_sector
 
-GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 _MAX_HIGHLIGHTS = 3
 _FACT_DESCRIPTIONS = {
     "direction_change": "The recorded scan direction changed since an earlier scan day",
@@ -28,13 +28,9 @@ logger = get_logger(__name__)
 
 @lru_cache(maxsize=128)
 def _select_highlights(model: str, fact_ids: tuple[str, ...]) -> tuple[str, ...]:
-    key = get_settings().groq_api_key
-    assert key is not None
     # Only generic event descriptions leave the app. Values and wording stay local.
-    response = httpx.post(
-        GROQ_CHAT_URL,
-        headers={"Authorization": f"Bearer {key.get_secret_value().strip()}"},
-        json={
+    response = request_completion(
+        {
             "model": model,
             "reasoning_effort": "low",
             "max_completion_tokens": 512,
@@ -71,7 +67,6 @@ def _select_highlights(model: str, fact_ids: tuple[str, ...]) -> tuple[str, ...]
         },
         timeout=httpx.Timeout(9, connect=3),
     )
-    response.raise_for_status()
     result = json.loads(response.json()["choices"][0]["message"]["content"])
     selected = result["fact_ids"]
     if (

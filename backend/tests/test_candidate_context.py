@@ -44,7 +44,7 @@ def test_stock_context_sends_only_event_labels_and_renders_selected_facts(
     calls = []
 
     def mock_completion(url, *, headers, json, timeout):
-        assert url == candidate_context_service.GROQ_CHAT_URL
+        assert url == "https://api.groq.com/openai/v1/chat/completions"
         assert headers == {"Authorization": "Bearer sample-test-key"}
         calls.append(json)
         return httpx.Response(
