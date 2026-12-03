@@ -1,11 +1,13 @@
 """User, refresh-token and password workflow."""
 from __future__ import annotations
 
+import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -21,6 +23,7 @@ from app.core.security import (
 from app.core.timeutils import ensure_aware, utcnow
 from app.models.enums import Role
 from app.models.user import RefreshToken, User
+from app.services.google_auth import GoogleIdentity
 
 
 @dataclass
@@ -51,11 +54,80 @@ def issue_tokens(db: Session, user: User) -> TokenPair:
 
 
 def authenticate(db: Session, email: str, password: str) -> User:
-    user = db.scalar(select(User).where(func.lower(User.email) == email.strip().lower()))
+    user = get_user_by_email(db, email)
     if user is None or not verify_password(password, user.password_hash):
         raise AuthError("Invalid email or password")
     if not user.is_active:
         raise AuthError("Account is disabled")
+    return user
+
+
+def require_regular_user(user: User | None) -> User:
+    if user is None or user.role != Role.USER.value or not user.is_active:
+        raise AuthError("An active user account is required", status_code=403)
+    return user
+
+
+def authenticate_google(db: Session, identity: GoogleIdentity, *, allow_signup: bool = False) -> User:
+    linked_user = db.scalar(select(User).where(User.google_subject == identity.subject))
+    if linked_user is not None:
+        return require_regular_user(linked_user)
+
+    # Google may have verified an external address in the past without
+    # controlling it today. Only link addresses Google hosts.
+    if not identity.authoritative_email:
+        raise AuthError("A Gmail or Google Workspace address is required", status_code=403)
+    existing = get_user_by_email(db, identity.email)
+    if existing is None and allow_signup:
+        return _register_google_user(db, identity)
+    user = require_regular_user(existing)
+    if user.google_subject == identity.subject:
+        return user
+    if not user.allow_google_email_link:
+        raise ConflictError("An account already exists. Sign in using its original method.")
+    db.execute(
+        update(User)
+        .where(
+            User.id == user.id,
+            User.google_subject.is_(None),
+            User.allow_google_email_link.is_(True),
+            User.role == Role.USER.value,
+            User.is_active.is_(True),
+        )
+        .values(google_subject=identity.subject)
+    )
+    db.refresh(user)
+    if user.google_subject != identity.subject:
+        raise AuthError("An active user account is required", status_code=403)
+    return require_regular_user(user)
+
+
+def _check_registration_email(email: str) -> None:
+    admin_email = get_settings().bootstrap_admin_email or ""
+    if email.strip().lower() == admin_email.strip().lower():
+        raise ConflictError("An account already exists. Sign in using its original method.")
+
+
+def _register_google_user(db: Session, identity: GoogleIdentity) -> User:
+    _check_registration_email(identity.email)
+    user = User(
+        name=identity.name or identity.email.split("@", 1)[0][:120],
+        email=identity.email,
+        google_subject=identity.subject,
+        allow_google_email_link=False,
+        password_hash=hash_password(secrets.token_urlsafe(48)),
+        role=Role.USER.value,
+        is_active=True,
+    )
+    db.add(user)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        linked = db.scalar(select(User).where(User.google_subject == identity.subject))
+        if linked is not None:
+            return require_regular_user(linked)
+        raise ConflictError("An account already exists. Sign in using its original method.") from None
     return user
 
 
@@ -65,8 +137,10 @@ def rotate_refresh_token(db: Session, refresh_token: str) -> TokenPair:
     stored = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == digest))
     if stored is None:
         raise AuthError("Refresh token is not recognised")
+    user = db.get(User, stored.user_id)
+    if user is not None and payload.get("role") != user.role:
+        raise AuthError("Account role has changed. Sign in again.")
     if stored.revoked_at is not None:
-        user = db.get(User, stored.user_id)
         if user is not None and user.is_active and _is_rotation_race(stored, payload, user):
             # A refresh token rotated moments ago and presented again is almost
             # always a concurrent request (two tabs, or several API calls after
@@ -95,7 +169,6 @@ def rotate_refresh_token(db: Session, refresh_token: str) -> TokenPair:
     if ensure_aware(stored.expires_at) < utcnow():
         raise AuthError("Refresh token has expired")
 
-    user = db.get(User, stored.user_id)
     if user is None or not user.is_active:
         raise AuthError("Account is disabled")
 
@@ -170,13 +243,14 @@ def get_user_by_email(db: Session, email: str) -> User | None:
     return db.scalar(select(User).where(func.lower(User.email) == email.strip().lower()))
 
 
-def create_user(
+def _password_user(
     db: Session,
     *,
     name: str,
     email: str,
     password: str,
-    role: Role | str = Role.USER,
+    role: str,
+    allow_google_email_link: bool,
 ) -> User:
     settings = get_settings()
     email = email.strip().lower()
@@ -186,15 +260,43 @@ def create_user(
         )
     if get_user_by_email(db, email) is not None:
         raise ConflictError("A user with this email already exists")
+    return User(
+        name=name.strip() or email[:120],
+        email=email,
+        allow_google_email_link=allow_google_email_link,
+        password_hash=hash_password(password),
+        role=role,
+        is_active=True,
+    )
+
+
+def register_password_user(db: Session, *, name: str, email: str, password: str) -> User:
+    _check_registration_email(email)
+    if not name.strip():
+        raise ValidationError("Name is required")
+    user = _password_user(
+        db, name=name, email=email, password=password, role=Role.USER.value,
+        allow_google_email_link=False,
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def create_user(
+    db: Session,
+    *,
+    name: str,
+    email: str,
+    password: str,
+    role: Role | str = Role.USER,
+) -> User:
     role_value = role.value if isinstance(role, Role) else str(role)
     if role_value not in {Role.ADMIN.value, Role.USER.value}:
         raise ValidationError("Role must be ADMIN or USER")
-    user = User(
-        name=name.strip() or email,
-        email=email,
-        password_hash=hash_password(password),
-        role=role_value,
-        is_active=True,
+    user = _password_user(
+        db, name=name, email=email, password=password, role=role_value,
+        allow_google_email_link=True,
     )
     db.add(user)
     db.commit()

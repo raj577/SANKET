@@ -56,16 +56,27 @@ async function request<T>(path: string): Promise<T> {
   return parse<T>(response);
 }
 
-export async function login(email: string, password: string): Promise<User> {
-  const response = await fetch("/api/auth/login", {
+async function passwordAuth(
+  path: "/api/auth/login" | "/api/auth/signup",
+  fields: { name?: string; email: string; password: string }
+): Promise<User> {
+  const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(fields),
     credentials: "same-origin",
     cache: "no-store"
   });
   const payload = await parse<{ user: User }>(response);
   return payload.user;
+}
+
+export function login(email: string, password: string): Promise<User> {
+  return passwordAuth("/api/auth/login", { email, password });
+}
+
+export function signup(name: string, email: string, password: string): Promise<User> {
+  return passwordAuth("/api/auth/signup", { name, email, password });
 }
 
 export async function logout(): Promise<void> {
@@ -84,8 +95,10 @@ export const api = {
   get<T>(path: string): Promise<T> {
     return request<T>(path);
   },
-  me(): Promise<User> {
-    return request<User>("/auth/me");
+  async me(): Promise<User> {
+    const user = await request<User>("/auth/me");
+    if (user.role !== "USER") throw new ApiError("An active user account is required", 403);
+    return user;
   }
 };
 

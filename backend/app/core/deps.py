@@ -44,6 +44,8 @@ def get_current_user(
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         raise _unauthorized("Account is disabled")
+    if payload.get("role") != user.role:
+        raise _unauthorized("Account role has changed. Sign in again.")
     if int(payload.get("ver", 0)) != int(user.token_version or 0):
         raise _unauthorized("Session has been revoked")
     return user

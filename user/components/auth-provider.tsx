@@ -2,13 +2,14 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-import { api, login as apiLogin, logout as apiLogout, UNAUTHORIZED_EVENT } from "@/lib/api";
+import { api, login as apiLogin, logout as apiLogout, signup as apiSignup, UNAUTHORIZED_EVENT } from "@/lib/api";
 import type { User } from "@/lib/types";
 
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  signup: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -69,9 +70,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, []);
 
+  const signup = useCallback(async (name: string, email: string, password: string) => {
+    setUser(await apiSignup(name, email, password));
+  }, []);
+
   const value = useMemo(
-    () => ({ user, loading, login, logout }),
-    [user, loading, login, logout]
+    () => ({ user, loading, login, signup, logout }),
+    [user, loading, login, signup, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

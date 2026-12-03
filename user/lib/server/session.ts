@@ -79,15 +79,41 @@ export async function backendRequest(
   });
 }
 
-export async function loginBackend(email: string, password: string): Promise<{ response: Response; tokens: TokenPair | null }> {
-  const response = await fetch(API_BASE + API_PREFIX + "/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ email, password }),
-    cache: "no-store"
-  });
-  if (!response.ok) return { response, tokens: null };
-  return { response, tokens: (await response.json()) as TokenPair };
+export async function passwordSession(
+  path: "/auth/user/login" | "/auth/user/signup",
+  payload: { name?: string; email: string; password: string }
+): Promise<NextResponse> {
+  try {
+    const response = await backendRequest(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) {
+      const { detail } = await response.json();
+      const message = Array.isArray(detail)
+        ? detail.map(({ msg }) => msg).filter(Boolean).join(". ")
+        : detail;
+      return NextResponse.json(
+        { detail: message || "Authentication failed" },
+        { status: response.status }
+      );
+    }
+
+    const tokens: TokenPair = await response.json();
+    const profile = await backendRequest("/auth/me", { access: tokens.access_token });
+    if (!profile.ok) {
+      const { detail } = await profile.json();
+      return NextResponse.json({ detail }, { status: profile.status });
+    }
+    const user = await profile.json();
+    if (user.role !== "USER") {
+      return NextResponse.json({ detail: "An active user account is required" }, { status: 403 });
+    }
+    return applySession(NextResponse.json({ user }, { status: response.status }), tokens);
+  } catch {
+    return NextResponse.json({ detail: "Authentication is temporarily unavailable" }, { status: 503 });
+  }
 }
 
 async function refreshBackend(refresh: string): Promise<TokenPair | null> {

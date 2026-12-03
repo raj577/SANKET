@@ -153,3 +153,38 @@ def test_admin_routes_require_admin_role(client, admin_headers):
     assert client.get(f"{API}/admin/overview", headers=admin_headers).status_code == 200
     assert client.get(f"{API}/signals", headers=user_headers).status_code == 200
     assert client.get(f"{API}/signals").status_code in {401, 403}
+
+
+def test_portal_password_login_only_issues_sessions_to_regular_users(client, db_session):
+    from app.services.user_service import create_user, update_user
+
+    user = create_user(db_session, name="Reader", email="reader@gmail.com", password="readerpass123")
+    login = f"{API}/auth/user/login"
+    credentials = {"email": user.email, "password": "readerpass123"}
+
+    assert client.post(login, json=credentials).status_code == 200
+    assert client.post(login, json={**credentials, "password": "wrong"}).status_code == 401
+    assert client.post(login, json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}).status_code == 403
+    update_user(db_session, user.id, is_active=False)
+    assert client.post(login, json=credentials).status_code == 401
+
+
+def test_signup_creates_a_regular_user_and_issues_a_session(client):
+    signup = f"{API}/auth/user/signup"
+    fields = {"name": " Reader ", "email": "Reader@example.org", "password": "readerpass123"}
+    assert client.post(signup, json={**fields, "role": "ADMIN"}).status_code == 422
+    assert client.post(signup, json={**fields, "password": "short"}).status_code == 422
+    assert client.post(signup, json={**fields, "email": ADMIN_EMAIL}).status_code == 409
+
+    created = client.post(signup, json=fields)
+    assert created.status_code == 201
+    headers = {"Authorization": f"Bearer {created.json()['access_token']}"}
+    profile = client.get(f"{API}/auth/me", headers=headers).json()
+    assert profile["name"] == "Reader"
+    assert profile["email"] == "reader@example.org"
+    assert profile["role"] == "USER"
+    assert client.get(f"{API}/admin/overview", headers=headers).status_code == 403
+    assert client.post(signup, json={**fields, "email": "READER@example.org"}).status_code == 409
+    assert client.post(
+        f"{API}/auth/user/login", json={"email": profile["email"], "password": fields["password"]}
+    ).status_code == 200

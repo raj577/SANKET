@@ -140,11 +140,30 @@ Entry point: `backend/app/main.py`. All routes are under `/api/v1`.
 
 **Authentication** (`/auth`)
 - Email + password login, JWT access token (60 min) and refresh token (14 days).
+- The user portal uses `POST /auth/user/login` for email and password and
+  `POST /auth/user/google` for Google sign-in. Both require an active `USER` account.
+- `/signup` offers self-service registration. `POST /auth/user/signup` creates a
+  regular user with a name, email, and password. `POST /auth/user/google/signup`
+  creates a regular user with a verified Gmail or Google Workspace account.
+  Both paths start a session. Email signup uses a self-reported address.
 - Refresh tokens are stored hashed and rotated; a 60-second grace window treats
   two concurrent refreshes as a race, not token theft.
 - `GET /auth/me` returns the current user; roles are `ADMIN` and `USER`.
 - Passwords are hashed with passlib; login is rate-limited (10/min by default,
   120/min for general API calls).
+
+**Google sign-in setup for the user portal**
+
+1. Create a [Google OAuth Web application](https://developers.google.com/identity/openid-connect/openid-connect)
+   and register `http://localhost:3001/api/auth/google/callback` for local use.
+   For production, register the same path on the user portal's HTTPS origin.
+2. Set `GOOGLE_CLIENT_ID` on the user portal and backend. Set `GOOGLE_CLIENT_SECRET`
+   and `GOOGLE_REDIRECT_URI` on the backend. Set the user portal's `APP_ORIGIN` to
+   the exact origin in the registered redirect URI.
+3. Run `python -m alembic upgrade head` from `backend`, then restart both services.
+4. Open `/signup` in the user portal. Users with admin-provisioned accounts can
+   use Google with the matching Gmail or Google Workspace address. For accounts
+   created through email signup, use the original email and password to sign in.
 
 **Collector ingestion** (`/collector`) — used by the extension
 - Auth via `X-Collector-Token`. Tokens are SHA-256 hashed at rest, revocable,

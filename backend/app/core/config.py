@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     # within this window is treated as a benign race instead of token theft.
     refresh_race_grace_seconds: int = 60
     password_min_length: int = 8
+    google_client_id: str = ""
+    google_client_secret: SecretStr | None = None
+    google_redirect_uri: str = ""
+    google_mobile_client_id: str = ""
 
     bootstrap_admin_email: str | None = None
     bootstrap_admin_password: str | None = None

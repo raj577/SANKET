@@ -30,6 +30,9 @@ async function proxy(request: NextRequest, context: RouteContext): Promise<NextR
   }
 
   const { path } = await context.params;
+  if (path[0] === "auth" && !(request.method === "GET" && path.join("/") === "auth/me")) {
+    return NextResponse.json({ detail: "Not found" }, { status: 404 });
+  }
   const target = "/" + (path || []).map((part) => encodeURIComponent(part)).join("/") + request.nextUrl.search;
 
   const headers = new Headers();

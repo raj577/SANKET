@@ -686,6 +686,41 @@ th.right { text-align: right; }
   margin: 0 0 18px;
 }
 
+.login-submit { margin-top: 14px; }
+
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.login-divider::before,
+.login-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+
+.signup-password-hint,
+.auth-switch {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.auth-switch {
+  margin-top: 18px;
+  text-align: center;
+}
+
+.auth-switch a {
+  color: var(--accent-strong);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 .split {
   display: grid;
   grid-template-columns: 1fr 1fr;
