@@ -258,6 +258,7 @@ Entry point: `backend/app/main.py`. All routes are under `/api/v1`.
 | **Scans** | Scan-run history, detail, and two manual triggers: OI scan (uses `SCANNER_DATA_PROVIDER`) and AVWAP pattern scan (with live per-symbol progress). A Kotak-specific OI endpoint exists in the API but is not exposed as a separate button. |
 | **Candidates** | Review queue with status/direction/symbol filters, repeat badges, market-reference drawer (sector, futures OI, delivery), approve/reject/publish with entry, target, stop-loss |
 | **Signals** | Published-signal table, detail drawer, edit entry/target/SL, cancel, close with outcome, price history |
+| **Trading Coach** | Animated chat for hedge trade-offs, risk management, and trading education |
 | **Performance** | Day-wise forward-return report, coverage, missing symbols, candle backfill, optional CSV download |
 | **CSV Archives** | Original uploaded files with size/checksum and download |
 | **Users** | Create users, change roles, activate/deactivate |
@@ -272,12 +273,14 @@ All times are displayed in IST; the API stores UTC.
 
 | Page | What it does |
 |---|---|
-| **Dashboard** | Active/today/yesterday counts, target and stop-loss hits, published total, latest active signals |
-| **Active Signals** | Filters by direction, symbol and publish date; progress bar toward target |
+| **Active Signals** | Default landing page after sign-in with direction, symbol, and publish-date filters and progress toward target |
 | **History** | All past signals with status/date filters |
 | **Signal detail** | Entry, target, stop-loss, live price, movement, freshness, price history |
+| **Trading Coach** | Animated chat with suggested questions and follow-up context |
 
-Users can only read signals; all mutation endpoints require `ADMIN`.
+Users have read access to published signals. Signal changes require `ADMIN`.
+Both portals send Coach messages through the authenticated `POST /api/v1/coach/chat`
+endpoint. Set `GROQ_API_KEY` on FastAPI for live replies.
 
 ---
 

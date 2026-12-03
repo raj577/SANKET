@@ -8,15 +8,15 @@ import { useAuth } from "./auth-provider";
 import { Spinner } from "./ui";
 
 const NAV = [
-  { href: "/overview", label: "Overview", icon: "overview" },
-  { href: "/active", label: "Active picks", icon: "active" },
-  { href: "/history", label: "History", icon: "history" }
+  { href: "/active", label: "Active Signals", icon: "active" },
+  { href: "/history", label: "History", icon: "history" },
+  { href: "/coach", label: "Trading Coach", icon: "coach" }
 ];
 
 const TITLES: Record<string, string> = {
-  "/overview": "Picks overview",
-  "/active": "Active picks",
-  "/history": "Pick history"
+  "/active": "Active Signals",
+  "/history": "Signal History",
+  "/coach": "Trading Coach"
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -45,7 +45,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <a className="skip-link" href="#main-content">Skip to content</a>
       <header className="workspace-bar">
         <div className="workspace-bar-inner">
-          <Link href="/overview" className="brand workspace-brand">
+          <Link href="/active" className="brand workspace-brand">
             <span className="brand-mark" aria-hidden="true">MP</span>
             <strong>Market Picks</strong>
           </Link>
@@ -82,7 +82,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main className="main" id="main-content" tabIndex={-1}>
         <header className="topbar">
           <h1>{title}</h1>
-          <span className="topbar-note">FYERS prices <span aria-hidden="true">/</span> India Standard Time</span>
+          {pathname !== "/coach" && (
+            <span className="topbar-note">FYERS prices <span aria-hidden="true">/</span> India Standard Time</span>
+          )}
         </header>
         <div className="content">{children}</div>
       </main>

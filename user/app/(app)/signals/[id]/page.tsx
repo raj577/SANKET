@@ -46,7 +46,7 @@ export default function SignalDetailPage() {
   return (
     <>
       <div className="flex" style={{ justifyContent: "space-between" }}>
-        <Link className="btn ghost small" href="/active">← Active picks</Link>
+        <Link className="btn ghost small" href="/active">← Active Signals</Link>
         <button className="btn ghost small" onClick={reload}>Refresh</button>
       </div>
 

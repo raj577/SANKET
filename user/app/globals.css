@@ -162,11 +162,12 @@ textarea {
   flex: none;
 }
 
-.nav-icon-overview {
-  border: 1.5px solid currentColor;
-  border-radius: 3px;
-  background: linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat,
-              linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat;
+.nav-icon-coach::before {
+  content: "✦";
+  position: absolute;
+  inset: 0;
+  font-size: 15px;
+  line-height: 15px;
 }
 
 .nav-icon-active::before {

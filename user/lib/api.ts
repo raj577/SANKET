@@ -44,9 +44,12 @@ async function parse<T>(response: Response): Promise<T> {
   return payload as T;
 }
 
-async function request<T>(path: string): Promise<T> {
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  headers.set("Accept", "application/json");
   const response = await fetch(BASE + path, {
-    headers: { Accept: "application/json" },
+    ...init,
+    headers,
     credentials: "same-origin",
     cache: "no-store"
   });
@@ -94,6 +97,13 @@ export async function logout(): Promise<void> {
 export const api = {
   get<T>(path: string): Promise<T> {
     return request<T>(path);
+  },
+  post<T>(path: string, body: unknown): Promise<T> {
+    return request<T>(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
   },
   async me(): Promise<User> {
     const user = await request<User>("/auth/me");

@@ -1,0 +1,57 @@
+.splash {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  pointer-events: none;
+  background: #082a25;
+  color: #e8f7ee;
+  animation: splashExit 180ms 680ms ease-in both;
+}
+
+.panel {
+  width: min(100%, 350px);
+  text-align: center;
+}
+
+.panel strong {
+  font-size: clamp(1.65rem, 6vw, 2.35rem);
+  font-weight: 750;
+  letter-spacing: -0.05em;
+}
+
+.panel svg { display: block; width: 100%; margin-top: 18px; }
+.grid { fill: none; stroke: #205044; }
+.area { fill: #60c59725; animation: chartAppear 300ms 200ms ease-out both; }
+.tip { fill: #a2f1c8; animation: chartAppear 180ms 445ms ease-out both; }
+
+.trace {
+  fill: none;
+  stroke: #a2f1c8;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: chartDraw 530ms cubic-bezier(0.3, 0.6, 0.35, 1) both;
+}
+
+@keyframes chartDraw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes chartAppear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes splashExit {
+  from { opacity: 1; visibility: visible; }
+  to { opacity: 0; visibility: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash { display: none; }
+}

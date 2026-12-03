@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
     if (upstream.status === 409) return failure("existing");
     if (upstream.status >= 500) return failure("unavailable");
     if (!upstream.ok) return failure("failed");
-    return applySession(finish("/overview"), (await upstream.json()) as TokenPair);
+    return applySession(finish("/active"), (await upstream.json()) as TokenPair);
   } catch {
     return failure("unavailable");
   }

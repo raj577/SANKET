@@ -18,7 +18,7 @@ export function AuthForm({ mode, googleError }: { mode: "login" | "signup"; goog
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!loading && user) router.replace("/overview");
+    if (!loading && user) router.replace("/active");
   }, [loading, user, router]);
 
   async function onSubmit(event: React.FormEvent) {
@@ -31,7 +31,7 @@ export function AuthForm({ mode, googleError }: { mode: "login" | "signup"; goog
       } else {
         await login(email.trim(), password);
       }
-      router.replace("/overview");
+      router.replace("/active");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");
     } finally {

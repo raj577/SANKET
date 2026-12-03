@@ -1,6 +1,8 @@
 """Trading Coach protects provider access and forwards bounded conversations."""
 from __future__ import annotations
 
+from json import dumps
+
 import httpx
 import pytest
 from pydantic import SecretStr
@@ -46,7 +48,10 @@ def test_coach_returns_the_reply_and_forwards_only_chat_context(client, admin_he
         captured.update(json)
         return httpx.Response(
             200,
-            json={"choices": [{"message": {"content": "  Compare the net premium and downside. "}}]},
+            json={"choices": [{"message": {"content": dumps({"paragraphs": [
+                "  Compare the net premium and downside. ",
+                "Keep the costs of the individual legs separate.",
+            ]})}}]},
             request=httpx.Request("POST", url),
         )
 
@@ -57,7 +62,10 @@ def test_coach_returns_the_reply_and_forwards_only_chat_context(client, admin_he
         "history": [{"question": "Explain a collar.", "reply": "A collar can cap upside."}],
     })
     assert response.status_code == 200
-    assert response.json() == {"reply": "Compare the net premium and downside."}
+    assert response.json() == {
+        "reply": "Compare the net premium and downside.\n\nKeep the costs of the individual legs separate."
+    }
+    assert captured["response_format"]["type"] in {"json_object", "json_schema"}
     system, *turns = captured["messages"]
     assert system["role"] == "system"
     assert "profit guarantees" in system["content"]
@@ -67,6 +75,52 @@ def test_coach_returns_the_reply_and_forwards_only_chat_context(client, admin_he
         {"role": "user", "content": "How do costs compare?"},
     ]
     assert "coach-reader@example.org" not in str(captured)
+
+
+def test_index_hedge_starter_calculates_combined_pnl_without_calling_groq(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "groq_api_key", None)
+
+    def unexpected_provider_call(*args, **kwargs):
+        raise AssertionError("The worked example should use the local calculations")
+
+    monkeypatch.setattr(groq_client.httpx, "post", unexpected_provider_call)
+    response = client.post(CHAT, headers=_user_headers(client), json={
+        "question": "How do puts and futures differ as hedges for a hypothetical index position?",
+    })
+    assert response.status_code == 200
+    reply = response.json()["reply"]
+    assert (
+        "At 4,500: index -500 points. The put pays 300; after the 200-point premium, "
+        "the combined P&L is -400 points. Short futures P&L is +500, bringing the "
+        "combined P&L to 0 points."
+    ) in reply
+    assert (
+        "At 5,200: index +200 points. The put pays 0; after the 200-point premium, "
+        "the combined P&L is 0 points. Short futures P&L is -200, bringing the "
+        "combined P&L to 0 points."
+    ) in reply
+
+
+@pytest.mark.parametrize("content", [
+    "### Puts vs. Futures",
+    dumps({"paragraphs": ["| Put | Futures |", "|---|---|"]}),
+    dumps({"paragraphs": ["**Protection** for the portfolio"]}),
+])
+def test_coach_rejects_unformatted_provider_output(client, monkeypatch, content):
+    monkeypatch.setattr(get_settings(), "groq_api_key", SecretStr("test-coach-key"))
+
+    def completion(url, **kwargs):
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": content}}]},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(groq_client.httpx, "post", completion)
+    response = client.post(CHAT, headers=_user_headers(client), json={"question": "Explain collars."})
+    assert response.status_code == 503
+    assert response.json()["code"] == "coach_unavailable"
+    assert "paragraphs" not in response.text
 
 
 def test_coach_reports_missing_key_and_keeps_provider_errors_private(client, monkeypatch):

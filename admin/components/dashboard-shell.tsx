@@ -12,7 +12,8 @@ const NAV = [
     { href: "/overview", label: "Overview", icon: "◈" },
     { href: "/scans", label: "Strategy runs", icon: "☰" },
     { href: "/candidates", label: "Candidate review", icon: "◎" },
-    { href: "/signals", label: "Signals", icon: "↗" }
+    { href: "/signals", label: "Signals", icon: "↗" },
+    { href: "/coach", label: "Trading Coach", icon: "✦" }
   ] },
   { label: "Reporting", links: [
     { href: "/performance", label: "Performance", icon: "▲" },
@@ -30,6 +31,7 @@ const TITLES: Record<string, string> = {
   "/scans": "Strategy runs",
   "/candidates": "Candidate review",
   "/signals": "Published picks",
+  "/coach": "Trading Coach",
   "/performance": "Performance analysis",
   "/archives": "CSV archives",
   "/users": "Users",
@@ -120,7 +122,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <main className="main" id="main-content" tabIndex={-1}>
         <header className="topbar">
           <h1>{TITLES[pathname] || "Admin"}</h1>
-          <span className="topbar-note">India Standard Time</span>
+          {pathname !== "/coach" && <span className="topbar-note">India Standard Time</span>}
         </header>
         <div className="content">{children}</div>
       </main>
