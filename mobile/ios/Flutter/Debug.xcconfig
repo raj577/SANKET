@@ -1,0 +1,3 @@
+#include "Generated.xcconfig"
+GOOGLE_IOS_REVERSED_CLIENT_ID = com.sanket.market.sanketMobile.google
+#include? "GoogleSignIn.xcconfig"
